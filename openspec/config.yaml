@@ -1,0 +1,38 @@
+schema: spec-driven
+context: |
+  Proyecto: Plataforma Deportiva (reservas de cancha, encuentros, equipos, torneos).
+  Este repo es el FRONTEND (React Native + TypeScript).
+  Existe un repo hermano de BACKEND (Java Spring Boot) en:
+    <F:\Golify\BackendGolify>
+
+  El backend es la fuente de verdad del contrato de API. Antes de proponer un
+  change aquí que dependa de un endpoint nuevo o modificado, el humano debe
+  pegar como contexto el '## Contrato de API' del design.md ya archivado en
+  backend para el mismo change-id. Si ese contrato no existe todavía, el
+  change en frontend debe marcarse como bloqueado hasta que exista.
+
+  IMPORTANTE: antes de proponer cualquier change que NO sea scaffolding puro,
+  leer primero openspec/project.md (decisiones de negocio ya confirmadas,
+  relevantes para UI) y openspec/docs/Arquitectura.md si se necesita detalle
+  técnico adicional del lado backend.
+
+rules:
+  proposal:
+    - "Incluir una sección '## Contrato de Backend consumido' citando el
+       endpoint/DTO exacto en el que se basa este change, y el change-id del
+       backend del que proviene. Si no se proporcionó ese contrato como
+       contexto, preguntar por él antes de continuar en vez de asumirlo."
+
+  specs:
+    - "Cada '### Requirement:' debe empezar con '**Repos afectados:**
+       Frontend' o, si detecta que el comportamiento pedido requiere un
+       cambio de contrato que el backend actual no soporta, '**Repos
+       afectados:** Frontend + Backend (BLOQUEANTE — requiere change previo
+       en backend)'."
+    - "Usar formato Given/When/Then en los escenarios."
+    - "Cubrir explícitamente estados de carga, error de red, y reintentos
+       para cualquier requirement que dependa de una llamada a la API."
+
+  design:
+    - "Documentar el manejo de estado (qué librería/patrón) y el punto exacto
+       donde se integra con el cliente HTTP/API del backend."
