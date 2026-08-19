@@ -2,6 +2,7 @@ import { RouteProp, useRoute } from '@react-navigation/native';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
 import { Avatar, Button, Text } from 'react-native-paper';
 
+import { useAttendanceRating } from '../attendance/hooks/useAttendanceRating';
 import { spacing } from '../shared/theme/theme';
 import { usePlayerById } from './hooks/usePlayerById';
 import type { ProfileStackParamList } from './ProfileStack';
@@ -17,6 +18,7 @@ const ETIQUETA_NIVEL: Record<string, string> = {
 export function PlayerProfileScreen() {
   const { params } = useRoute<RouteProp<ProfileStackParamList, 'PlayerProfile'>>();
   const perfilQuery = usePlayerById(params.usuarioId);
+  const asistenciaQuery = useAttendanceRating(params.usuarioId);
 
   if (perfilQuery.isLoading) {
     return (
@@ -64,6 +66,31 @@ export function PlayerProfileScreen() {
       ) : null}
       {perfil.nivelPreferido ? <Text variant="bodyMedium">{ETIQUETA_NIVEL[perfil.nivelPreferido]}</Text> : null}
       <Text variant="bodyMedium">Edad: {perfil.edad} años</Text>
+
+      <View style={styles.seccionAsistencia}>
+        <Text variant="titleMedium">Asistencia</Text>
+        {asistenciaQuery.isLoading ? (
+          <ActivityIndicator size="small" testID="asistencia-jugador-cargando" />
+        ) : asistenciaQuery.isError ? (
+          <View style={styles.centro}>
+            <Text variant="bodySmall" testID="asistencia-jugador-error">
+              No se pudo cargar la asistencia.
+            </Text>
+            <Button mode="text" onPress={() => asistenciaQuery.refetch()}>
+              Reintentar
+            </Button>
+          </View>
+        ) : asistenciaQuery.data ? (
+          <View testID="asistencia-jugador">
+            <Text variant="bodyMedium" testID="asistencia-jugador-porcentaje">
+              {asistenciaQuery.data.porcentajeAsistencia}% de asistencia
+            </Text>
+            <Text variant="bodySmall">
+              {asistenciaQuery.data.totalAsistencias} asistencias · {asistenciaQuery.data.totalDiscrepancias} discrepancias · {asistenciaQuery.data.totalConvocatorias} convocatorias
+            </Text>
+          </View>
+        ) : null}
+      </View>
     </View>
   );
 }
@@ -83,6 +110,11 @@ const styles = StyleSheet.create({
   },
   nombre: {
     marginTop: spacing.sm,
+  },
+  seccionAsistencia: {
+    marginTop: spacing.md,
+    alignItems: 'center',
+    gap: spacing.xs,
   },
   mensaje: {
     marginBottom: spacing.md,

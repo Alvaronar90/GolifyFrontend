@@ -3,6 +3,10 @@ import { useState } from 'react';
 import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { Avatar, Button, Text } from 'react-native-paper';
 
+import { useConfirmOrganizerAttendance } from '../attendance/hooks/useConfirmOrganizerAttendance';
+import { useConfirmOwnAttendance } from '../attendance/hooks/useConfirmOwnAttendance';
+import { useMatchAttendance } from '../attendance/hooks/useMatchAttendance';
+import type { AttendanceRecord } from '../attendance/api/types';
 import { ApiError } from '../shared/api/httpClient';
 import { useSessionStore } from '../shared/session/sessionStore';
 import { spacing } from '../shared/theme/theme';
@@ -22,6 +26,13 @@ const ETIQUETA_ESTADO: Record<string, string> = {
   SUSPENDIDO: 'Suspendido',
 };
 
+const ETIQUETA_ESTADO_ASISTENCIA: Record<string, string> = {
+  PENDIENTE: 'Pendiente',
+  ASISTIO: 'Asistió',
+  NO_ASISTIO: 'No asistió',
+  DISCREPANCIA_NO_CONFIRMADO: 'Discrepancia',
+};
+
 export function MatchDetailScreen() {
   // Sin genérico: navega fuera de MatchesStack (a la tab "Perfil") — mismo patrón que
   // CourtDetailScreen de courts.
@@ -32,10 +43,15 @@ export function MatchDetailScreen() {
   const unirse = useJoinMatch(params.encuentroId);
   const salir = useLeaveMatch(params.encuentroId);
   const cancelar = useCancelMatch(params.encuentroId);
+  const asistenciaQuery = useMatchAttendance(params.encuentroId, encuentroQuery.data?.encuentro?.estado === 'REALIZADO');
+  const confirmarPropia = useConfirmOwnAttendance(params.encuentroId);
+  const confirmarOrganizador = useConfirmOrganizerAttendance(params.encuentroId);
 
   const [confirmandoCancelacion, setConfirmandoCancelacion] = useState(false);
   const [cancelarReservaTambien, setCancelarReservaTambien] = useState(false);
   const [seríaTardia, setSeríaTardia] = useState(false);
+  const [seleccionChecklist, setSeleccionChecklist] = useState<Record<string, boolean>>({});
+  const [conflictosChecklist, setConflictosChecklist] = useState<string[]>([]);
 
   if (encuentroQuery.isLoading) {
     return (
@@ -70,10 +86,38 @@ export function MatchDetailScreen() {
   const esOrganizador = encuentro.organizadorId === usuarioId;
   const yaParticipa = encuentro.participantes.some((p) => p.usuarioId === usuarioId);
   const abierto = encuentro.estado === 'ABIERTO';
+  const realizado = encuentro.estado === 'REALIZADO';
   const puedeUnirse = abierto && !yaParticipa && encuentro.cuposRestantes > 0;
   const puedeSalir = abierto && yaParticipa && !esOrganizador;
   const puedeCancelar = abierto && esOrganizador;
   const puedeConvocar = abierto && esOrganizador && encuentroQuery.data.esFuturo;
+
+  const registrosAsistencia = asistenciaQuery.data?.registros ?? [];
+  const miRegistro = registrosAsistencia.find((registro) => registro.usuarioId === usuarioId);
+
+  function nombreParticipante(participanteUsuarioId: string): string {
+    return encuentro!.participantes.find((p) => p.usuarioId === participanteUsuarioId)?.nombre ?? 'Jugador sin perfil completado';
+  }
+
+  function alternarChecklist(participanteUsuarioId: string, asistio: boolean) {
+    setSeleccionChecklist((actual) => ({ ...actual, [participanteUsuarioId]: asistio }));
+  }
+
+  function guardarChecklist() {
+    const registros = Object.entries(seleccionChecklist).map(([usuarioIdSeleccionado, asistio]) => ({ usuarioId: usuarioIdSeleccionado, asistio }));
+    if (registros.length === 0) {
+      return;
+    }
+    confirmarOrganizador.mutate(
+      { registros },
+      {
+        onSuccess: (respuesta) => {
+          setConflictosChecklist(respuesta.conflictos);
+          setSeleccionChecklist({});
+        },
+      },
+    );
+  }
 
   function verPerfil(participanteUsuarioId: string) {
     navigation.navigate('Perfil', { screen: 'PlayerProfile', params: { usuarioId: participanteUsuarioId } } as never);
@@ -152,12 +196,121 @@ export function MatchDetailScreen() {
       <FlatList
         data={encuentro.participantes}
         keyExtractor={(participante) => participante.usuarioId}
-        renderItem={({ item }: { item: Participant }) => (
-          <Button mode="text" onPress={() => verPerfil(item.usuarioId)}>
-            {item.nombre ?? 'Jugador sin perfil completado'}
-          </Button>
-        )}
+        renderItem={({ item }: { item: Participant }) => {
+          const registro = registrosAsistencia.find((r) => r.usuarioId === item.usuarioId);
+          return (
+            <View style={styles.filaParticipante} testID={`participante-${item.usuarioId}`}>
+              <Button mode="text" onPress={() => verPerfil(item.usuarioId)}>
+                {item.nombre ?? 'Jugador sin perfil completado'}
+              </Button>
+              {realizado && registro ? (
+                <Text variant="bodySmall" testID={`participante-${item.usuarioId}-asistencia`}>
+                  {ETIQUETA_ESTADO_ASISTENCIA[registro.estadoFinal] ?? registro.estadoFinal}
+                </Text>
+              ) : null}
+            </View>
+          );
+        }}
       />
+
+      {realizado ? (
+        asistenciaQuery.isLoading ? (
+          <View style={styles.centro} testID="asistencia-cargando">
+            <ActivityIndicator size="large" />
+          </View>
+        ) : asistenciaQuery.isError ? (
+          <View style={styles.centro}>
+            <Text variant="bodyMedium" style={styles.mensaje}>
+              No se pudo conectar con el servidor.
+            </Text>
+            <Button mode="contained" onPress={() => asistenciaQuery.refetch()}>
+              Reintentar
+            </Button>
+          </View>
+        ) : (
+          <View style={styles.seccionAsistencia}>
+            <Text variant="titleMedium">Asistencia</Text>
+
+            {!esOrganizador && miRegistro ? (
+              confirmarPropia.isError ? (
+                <Text variant="bodyMedium" style={styles.mensajeError}>
+                  {mensajeErrorAsistencia(confirmarPropia.error)}
+                </Text>
+              ) : null
+            ) : null}
+
+            {!esOrganizador && miRegistro && miRegistro.confirmadoJugador === null && miRegistro.estadoFinal === 'PENDIENTE' ? (
+              <View style={styles.filaBotones}>
+                <Button testID="asistencia-confirmar-si" mode="contained" onPress={() => confirmarPropia.mutate(true)} loading={confirmarPropia.isPending} disabled={confirmarPropia.isPending}>
+                  Asistí
+                </Button>
+                <Button testID="asistencia-confirmar-no" onPress={() => confirmarPropia.mutate(false)} loading={confirmarPropia.isPending} disabled={confirmarPropia.isPending}>
+                  No asistí
+                </Button>
+              </View>
+            ) : !esOrganizador && miRegistro ? (
+              <Text variant="bodyMedium" testID="asistencia-mi-estado">
+                Tu asistencia: {ETIQUETA_ESTADO_ASISTENCIA[miRegistro.estadoFinal] ?? miRegistro.estadoFinal}
+              </Text>
+            ) : null}
+
+            {esOrganizador ? (
+              <View style={styles.checklist} testID="asistencia-checklist">
+                {confirmarOrganizador.isError ? (
+                  <Text variant="bodyMedium" style={styles.mensajeError}>
+                    No se pudo guardar la asistencia. Revisá tu conexión e intentá de nuevo.
+                  </Text>
+                ) : null}
+                {registrosAsistencia.map((registro: AttendanceRecord) => {
+                  const inmutable = registro.estadoFinal !== 'PENDIENTE' || registro.confirmadoOrganizador !== null;
+                  const seleccionActual = seleccionChecklist[registro.usuarioId];
+                  const tuvoConflicto = conflictosChecklist.includes(registro.usuarioId);
+                  return (
+                    <View key={registro.usuarioId} style={styles.filaChecklist} testID={`asistencia-checklist-${registro.usuarioId}`}>
+                      <Text variant="bodyMedium">{nombreParticipante(registro.usuarioId)}</Text>
+                      {inmutable ? (
+                        <Text variant="bodySmall">{ETIQUETA_ESTADO_ASISTENCIA[registro.estadoFinal] ?? registro.estadoFinal}</Text>
+                      ) : (
+                        <View style={styles.filaBotones}>
+                          <Button
+                            testID={`asistencia-checklist-${registro.usuarioId}-si`}
+                            mode={seleccionActual === true ? 'contained' : 'outlined'}
+                            onPress={() => alternarChecklist(registro.usuarioId, true)}
+                          >
+                            Asistió
+                          </Button>
+                          <Button
+                            testID={`asistencia-checklist-${registro.usuarioId}-no`}
+                            mode={seleccionActual === false ? 'contained' : 'outlined'}
+                            onPress={() => alternarChecklist(registro.usuarioId, false)}
+                          >
+                            No asistió
+                          </Button>
+                        </View>
+                      )}
+                      {tuvoConflicto ? (
+                        <Text variant="bodySmall" testID={`asistencia-checklist-${registro.usuarioId}-conflicto`} style={styles.mensajeError}>
+                          No se pudo confirmar.
+                        </Text>
+                      ) : null}
+                    </View>
+                  );
+                })}
+                <Button
+                  testID="asistencia-checklist-guardar"
+                  mode="contained"
+                  onPress={guardarChecklist}
+                  loading={confirmarOrganizador.isPending}
+                  disabled={confirmarOrganizador.isPending || Object.keys(seleccionChecklist).length === 0}
+                  style={styles.boton}
+                >
+                  Guardar asistencia
+                </Button>
+              </View>
+            ) : null}
+          </View>
+        )
+      ) : null}
 
       {(unirse.isError || salir.isError) && (
         <Text variant="bodyMedium" style={styles.mensajeError}>
@@ -229,6 +382,13 @@ function mensajeErrorAccion(error: unknown): string {
   return 'No se pudo completar la acción. Revisá tu conexión e intentá de nuevo.';
 }
 
+function mensajeErrorAsistencia(error: unknown): string {
+  if (error instanceof ApiError && error.status === 409) {
+    return 'Ya no podés confirmar tu asistencia (ya la confirmaste, o venció la ventana de 24 horas).';
+  }
+  return 'No se pudo guardar tu asistencia. Revisá tu conexión e intentá de nuevo.';
+}
+
 function mensajeErrorCancelar(error: unknown): string {
   if (error instanceof ApiError && error.status === 403) {
     return 'No tenés permiso para cancelar este encuentro.';
@@ -255,6 +415,21 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     marginVertical: spacing.sm,
+  },
+  filaParticipante: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  seccionAsistencia: {
+    marginTop: spacing.md,
+    gap: spacing.xs,
+  },
+  checklist: {
+    gap: spacing.sm,
+  },
+  filaChecklist: {
+    marginBottom: spacing.sm,
   },
   aviso: {
     marginTop: spacing.sm,

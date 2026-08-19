@@ -3,10 +3,12 @@ import { fireEvent, waitFor } from '@testing-library/react-native';
 import { useSessionStore } from '../shared/session/sessionStore';
 import { renderWithProviders } from '../shared/testUtils/renderWithProviders';
 import { ApiError } from '../shared/api/httpClient';
+import * as attendanceApi from '../attendance/api/attendanceApi';
 import * as matchesApi from './api/matchesApi';
 import { MatchDetailScreen } from './MatchDetailScreen';
 
 jest.mock('./api/matchesApi');
+jest.mock('../attendance/api/attendanceApi');
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ navigate: jest.fn() }),
@@ -17,6 +19,9 @@ const obtenerEncuentroMock = matchesApi.obtenerEncuentro as jest.Mock;
 const unirseAEncuentroMock = matchesApi.unirseAEncuentro as jest.Mock;
 const salirDeEncuentroMock = matchesApi.salirDeEncuentro as jest.Mock;
 const cancelarEncuentroMock = matchesApi.cancelarEncuentro as jest.Mock;
+const obtenerAsistenciaEncuentroMock = attendanceApi.obtenerAsistenciaEncuentro as jest.Mock;
+const confirmarAsistenciaPropiaMock = attendanceApi.confirmarAsistenciaPropia as jest.Mock;
+const confirmarAsistenciaOrganizadorMock = attendanceApi.confirmarAsistenciaOrganizador as jest.Mock;
 
 function encuentroDeSobra(overrides: Partial<Record<string, unknown>> = {}) {
   const enTresHoras = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString();
@@ -48,6 +53,7 @@ describe('MatchDetailScreen', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     useSessionStore.setState({ sesion: SESION_TERCERO, hidratada: true });
+    obtenerAsistenciaEncuentroMock.mockResolvedValue({ encuentroId: 'e1', registros: [] });
   });
 
   it('un jugador que no participa puede unirse con cupo disponible', async () => {
@@ -222,6 +228,194 @@ describe('MatchDetailScreen', () => {
 
       await waitFor(() => {
         expect(getByText('No tenés permiso para cancelar este encuentro.')).toBeTruthy();
+      });
+    });
+  });
+
+  describe('asistencia', () => {
+    it('sin REALIZADO no consulta ni muestra la sección de asistencia', async () => {
+      obtenerEncuentroMock.mockResolvedValue(encuentroDeSobra());
+
+      const { getByTestId, queryByTestId } = await renderWithProviders(<MatchDetailScreen />);
+      await waitFor(() => expect(getByTestId('encuentro-unirse')).toBeTruthy());
+
+      expect(queryByTestId('asistencia-confirmar-si')).toBeNull();
+      expect(obtenerAsistenciaEncuentroMock).not.toHaveBeenCalled();
+    });
+
+    it('participante confirma su propia asistencia', async () => {
+      useSessionStore.setState({ sesion: { ...SESION_TERCERO, usuarioId: 'u2' }, hidratada: true });
+      obtenerEncuentroMock.mockResolvedValue(
+        encuentroDeSobra({ estado: 'REALIZADO', participantes: [{ usuarioId: 'u1', nombre: 'Ana', fotoUrl: null, esOrganizador: true }, { usuarioId: 'u2', nombre: 'Luis', fotoUrl: null, esOrganizador: false }] }),
+      );
+      obtenerAsistenciaEncuentroMock.mockResolvedValue({
+        encuentroId: 'e1',
+        registros: [
+          { usuarioId: 'u1', confirmadoJugador: true, confirmadoOrganizador: true, estadoFinal: 'ASISTIO' },
+          { usuarioId: 'u2', confirmadoJugador: null, confirmadoOrganizador: null, estadoFinal: 'PENDIENTE' },
+        ],
+      });
+      confirmarAsistenciaPropiaMock.mockResolvedValue({ usuarioId: 'u2', confirmadoJugador: true, confirmadoOrganizador: null, estadoFinal: 'PENDIENTE' });
+
+      const { getByTestId } = await renderWithProviders(<MatchDetailScreen />);
+      await waitFor(() => expect(getByTestId('asistencia-confirmar-si')).toBeTruthy());
+
+      await fireEvent.press(getByTestId('asistencia-confirmar-si'));
+
+      await waitFor(() => {
+        expect(confirmarAsistenciaPropiaMock).toHaveBeenCalledWith('e1', { asistio: true });
+      });
+    });
+
+    it('un participante ya confirmado no ve la acción de confirmar', async () => {
+      useSessionStore.setState({ sesion: { ...SESION_TERCERO, usuarioId: 'u2' }, hidratada: true });
+      obtenerEncuentroMock.mockResolvedValue(
+        encuentroDeSobra({ estado: 'REALIZADO', participantes: [{ usuarioId: 'u1', nombre: 'Ana', fotoUrl: null, esOrganizador: true }, { usuarioId: 'u2', nombre: 'Luis', fotoUrl: null, esOrganizador: false }] }),
+      );
+      obtenerAsistenciaEncuentroMock.mockResolvedValue({
+        encuentroId: 'e1',
+        registros: [
+          { usuarioId: 'u1', confirmadoJugador: true, confirmadoOrganizador: true, estadoFinal: 'ASISTIO' },
+          { usuarioId: 'u2', confirmadoJugador: true, confirmadoOrganizador: null, estadoFinal: 'PENDIENTE' },
+        ],
+      });
+
+      const { getByTestId, queryByTestId } = await renderWithProviders(<MatchDetailScreen />);
+      await waitFor(() => expect(getByTestId('asistencia-mi-estado')).toBeTruthy());
+
+      expect(queryByTestId('asistencia-confirmar-si')).toBeNull();
+    });
+
+    it('409 al confirmar muestra un mensaje específico', async () => {
+      useSessionStore.setState({ sesion: { ...SESION_TERCERO, usuarioId: 'u2' }, hidratada: true });
+      obtenerEncuentroMock.mockResolvedValue(
+        encuentroDeSobra({ estado: 'REALIZADO', participantes: [{ usuarioId: 'u1', nombre: 'Ana', fotoUrl: null, esOrganizador: true }, { usuarioId: 'u2', nombre: 'Luis', fotoUrl: null, esOrganizador: false }] }),
+      );
+      obtenerAsistenciaEncuentroMock.mockResolvedValue({
+        encuentroId: 'e1',
+        registros: [
+          { usuarioId: 'u1', confirmadoJugador: true, confirmadoOrganizador: true, estadoFinal: 'ASISTIO' },
+          { usuarioId: 'u2', confirmadoJugador: null, confirmadoOrganizador: null, estadoFinal: 'PENDIENTE' },
+        ],
+      });
+      confirmarAsistenciaPropiaMock.mockRejectedValue(new ApiError(409, 'Ya confirmado'));
+
+      const { getByTestId, getByText } = await renderWithProviders(<MatchDetailScreen />);
+      await waitFor(() => expect(getByTestId('asistencia-confirmar-si')).toBeTruthy());
+
+      await fireEvent.press(getByTestId('asistencia-confirmar-si'));
+
+      await waitFor(() => {
+        expect(getByText('Ya no podés confirmar tu asistencia (ya la confirmaste, o venció la ventana de 24 horas).')).toBeTruthy();
+      });
+    });
+
+    it('el organizador confirma a varios participantes con el checklist', async () => {
+      useSessionStore.setState({ sesion: SESION_ORGANIZADOR, hidratada: true });
+      obtenerEncuentroMock.mockResolvedValue(
+        encuentroDeSobra({ estado: 'REALIZADO', participantes: [{ usuarioId: 'u1', nombre: 'Ana', fotoUrl: null, esOrganizador: true }, { usuarioId: 'u2', nombre: 'Luis', fotoUrl: null, esOrganizador: false }] }),
+      );
+      obtenerAsistenciaEncuentroMock.mockResolvedValue({
+        encuentroId: 'e1',
+        registros: [
+          { usuarioId: 'u1', confirmadoJugador: true, confirmadoOrganizador: null, estadoFinal: 'PENDIENTE' },
+          { usuarioId: 'u2', confirmadoJugador: null, confirmadoOrganizador: null, estadoFinal: 'PENDIENTE' },
+        ],
+      });
+      confirmarAsistenciaOrganizadorMock.mockResolvedValue({ actualizados: ['u1', 'u2'], conflictos: [] });
+
+      const { getByTestId } = await renderWithProviders(<MatchDetailScreen />);
+      await waitFor(() => expect(getByTestId('asistencia-checklist-u1-si')).toBeTruthy());
+
+      await fireEvent.press(getByTestId('asistencia-checklist-u1-si'));
+      await fireEvent.press(getByTestId('asistencia-checklist-u2-no'));
+      await fireEvent.press(getByTestId('asistencia-checklist-guardar'));
+
+      await waitFor(() => {
+        expect(confirmarAsistenciaOrganizadorMock).toHaveBeenCalledWith('e1', {
+          registros: expect.arrayContaining([
+            { usuarioId: 'u1', asistio: true },
+            { usuarioId: 'u2', asistio: false },
+          ]),
+        });
+      });
+    });
+
+    it('un reenvío parcial muestra los conflictos devueltos por el backend', async () => {
+      useSessionStore.setState({ sesion: SESION_ORGANIZADOR, hidratada: true });
+      obtenerEncuentroMock.mockResolvedValue(
+        encuentroDeSobra({ estado: 'REALIZADO', participantes: [{ usuarioId: 'u1', nombre: 'Ana', fotoUrl: null, esOrganizador: true }, { usuarioId: 'u2', nombre: 'Luis', fotoUrl: null, esOrganizador: false }] }),
+      );
+      obtenerAsistenciaEncuentroMock.mockResolvedValue({
+        encuentroId: 'e1',
+        registros: [
+          { usuarioId: 'u1', confirmadoJugador: true, confirmadoOrganizador: null, estadoFinal: 'PENDIENTE' },
+          { usuarioId: 'u2', confirmadoJugador: null, confirmadoOrganizador: null, estadoFinal: 'PENDIENTE' },
+        ],
+      });
+      confirmarAsistenciaOrganizadorMock.mockResolvedValue({ actualizados: ['u2'], conflictos: ['u1'] });
+
+      const { getByTestId } = await renderWithProviders(<MatchDetailScreen />);
+      await waitFor(() => expect(getByTestId('asistencia-checklist-u1-si')).toBeTruthy());
+
+      await fireEvent.press(getByTestId('asistencia-checklist-u1-si'));
+      await fireEvent.press(getByTestId('asistencia-checklist-u2-si'));
+      await fireEvent.press(getByTestId('asistencia-checklist-guardar'));
+
+      await waitFor(() => {
+        expect(getByTestId('asistencia-checklist-u1-conflicto')).toBeTruthy();
+      });
+    });
+
+    it('error de red al guardar el checklist no pierde las selecciones ya hechas', async () => {
+      useSessionStore.setState({ sesion: SESION_ORGANIZADOR, hidratada: true });
+      obtenerEncuentroMock.mockResolvedValue(
+        encuentroDeSobra({ estado: 'REALIZADO', participantes: [{ usuarioId: 'u1', nombre: 'Ana', fotoUrl: null, esOrganizador: true }] }),
+      );
+      obtenerAsistenciaEncuentroMock.mockResolvedValue({
+        encuentroId: 'e1',
+        registros: [{ usuarioId: 'u1', confirmadoJugador: true, confirmadoOrganizador: null, estadoFinal: 'PENDIENTE' }],
+      });
+      confirmarAsistenciaOrganizadorMock.mockRejectedValue(new Error('network down'));
+
+      const { getByTestId, getByText } = await renderWithProviders(<MatchDetailScreen />);
+      await waitFor(() => expect(getByTestId('asistencia-checklist-u1-si')).toBeTruthy());
+
+      await fireEvent.press(getByTestId('asistencia-checklist-u1-si'));
+      await fireEvent.press(getByTestId('asistencia-checklist-guardar'));
+
+      await waitFor(() => {
+        expect(getByText('No se pudo guardar la asistencia. Revisá tu conexión e intentá de nuevo.')).toBeTruthy();
+      });
+      expect(getByTestId('asistencia-checklist-u1-si')).toBeTruthy();
+    });
+
+    it('muestra estados de asistencia distinguibles en la lista de participantes', async () => {
+      obtenerEncuentroMock.mockResolvedValue(
+        encuentroDeSobra({
+          estado: 'REALIZADO',
+          participantes: [
+            { usuarioId: 'u1', nombre: 'Ana', fotoUrl: null, esOrganizador: true },
+            { usuarioId: 'u2', nombre: 'Luis', fotoUrl: null, esOrganizador: false },
+            { usuarioId: 'u3', nombre: 'Marta', fotoUrl: null, esOrganizador: false },
+          ],
+        }),
+      );
+      obtenerAsistenciaEncuentroMock.mockResolvedValue({
+        encuentroId: 'e1',
+        registros: [
+          { usuarioId: 'u1', confirmadoJugador: true, confirmadoOrganizador: true, estadoFinal: 'ASISTIO' },
+          { usuarioId: 'u2', confirmadoJugador: null, confirmadoOrganizador: null, estadoFinal: 'PENDIENTE' },
+          { usuarioId: 'u3', confirmadoJugador: true, confirmadoOrganizador: false, estadoFinal: 'DISCREPANCIA_NO_CONFIRMADO' },
+        ],
+      });
+
+      const { getByTestId } = await renderWithProviders(<MatchDetailScreen />);
+
+      await waitFor(() => {
+        expect(getByTestId('participante-u1-asistencia').props.children).toBe('Asistió');
+        expect(getByTestId('participante-u2-asistencia').props.children).toBe('Pendiente');
+        expect(getByTestId('participante-u3-asistencia').props.children).toBe('Discrepancia');
       });
     });
   });
