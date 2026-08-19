@@ -26,7 +26,7 @@ export interface Notification {
 
 export interface NotificationsPage {
   items: Notification[];
-  nextCursor: string | null;
+  siguienteCursor: string | null;
 }
 
 export type Plataforma = 'IOS' | 'ANDROID';

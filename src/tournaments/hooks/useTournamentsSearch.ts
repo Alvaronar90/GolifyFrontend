@@ -8,6 +8,6 @@ export function useTournamentsSearch(ciudad?: string) {
     queryKey: ['tournaments', 'search', ciudad],
     queryFn: ({ pageParam }) => buscarTorneos({ ciudad, cursor: pageParam ?? undefined }),
     initialPageParam: undefined as string | undefined,
-    getNextPageParam: (ultimaPagina) => ultimaPagina.nextCursor ?? undefined,
+    getNextPageParam: (ultimaPagina) => ultimaPagina.siguienteCursor ?? undefined,
   });
 }

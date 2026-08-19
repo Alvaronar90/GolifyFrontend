@@ -8,6 +8,6 @@ export function useNotificationsInbox(leida?: boolean) {
     queryKey: ['notifications', 'inbox', leida],
     queryFn: ({ pageParam }) => obtenerNotificaciones({ leida, cursor: pageParam ?? undefined }),
     initialPageParam: undefined as string | undefined,
-    getNextPageParam: (ultimaPagina) => ultimaPagina.nextCursor ?? undefined,
+    getNextPageParam: (ultimaPagina) => ultimaPagina.siguienteCursor ?? undefined,
   });
 }

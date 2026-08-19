@@ -31,7 +31,7 @@ describe('NotificationsInboxScreen', () => {
   });
 
   it('muestra las notificaciones recibidas', async () => {
-    obtenerNotificacionesMock.mockResolvedValue({ items: [NOTIFICACION_ENCUENTRO], nextCursor: null });
+    obtenerNotificacionesMock.mockResolvedValue({ items: [NOTIFICACION_ENCUENTRO], siguienteCursor: null });
 
     const { getByTestId, getByText } = await renderWithProviders(<NotificationsInboxScreen />);
 
@@ -43,7 +43,7 @@ describe('NotificationsInboxScreen', () => {
   });
 
   it('filtro por no leídas consulta con leida=false', async () => {
-    obtenerNotificacionesMock.mockResolvedValue({ items: [], nextCursor: null });
+    obtenerNotificacionesMock.mockResolvedValue({ items: [], siguienteCursor: null });
 
     const { getByText } = await renderWithProviders(<NotificationsInboxScreen />);
     await waitFor(() => expect(obtenerNotificacionesMock).toHaveBeenCalledWith({ leida: undefined, cursor: undefined }));
@@ -57,8 +57,8 @@ describe('NotificationsInboxScreen', () => {
 
   it('cargar más resultados', async () => {
     obtenerNotificacionesMock
-      .mockResolvedValueOnce({ items: [NOTIFICACION_ENCUENTRO], nextCursor: 'cursor-2' })
-      .mockResolvedValueOnce({ items: [{ ...NOTIFICACION_ENCUENTRO, id: 'n2' }], nextCursor: null });
+      .mockResolvedValueOnce({ items: [NOTIFICACION_ENCUENTRO], siguienteCursor: 'cursor-2' })
+      .mockResolvedValueOnce({ items: [{ ...NOTIFICACION_ENCUENTRO, id: 'n2' }], siguienteCursor: null });
 
     const { getByTestId } = await renderWithProviders(<NotificationsInboxScreen />);
     await waitFor(() => expect(getByTestId('notificaciones-cargar-mas')).toBeTruthy());
@@ -71,7 +71,7 @@ describe('NotificationsInboxScreen', () => {
   });
 
   it('estado vacío cuando no hay notificaciones', async () => {
-    obtenerNotificacionesMock.mockResolvedValue({ items: [], nextCursor: null });
+    obtenerNotificacionesMock.mockResolvedValue({ items: [], siguienteCursor: null });
 
     const { getByTestId } = await renderWithProviders(<NotificationsInboxScreen />);
 
@@ -92,7 +92,7 @@ describe('NotificationsInboxScreen', () => {
   });
 
   it('tocar una notificación no leída la marca como leída y navega a su objetivo', async () => {
-    obtenerNotificacionesMock.mockResolvedValue({ items: [NOTIFICACION_ENCUENTRO], nextCursor: null });
+    obtenerNotificacionesMock.mockResolvedValue({ items: [NOTIFICACION_ENCUENTRO], siguienteCursor: null });
     marcarLeidaMock.mockResolvedValue({ ...NOTIFICACION_ENCUENTRO, leida: true });
 
     const { getByTestId } = await renderWithProviders(<NotificationsInboxScreen />);
@@ -108,7 +108,7 @@ describe('NotificationsInboxScreen', () => {
 
   it('un tipo sin objetivo navegable se marca como leída sin navegar', async () => {
     const notificacionSuscripcion = { ...NOTIFICACION_ENCUENTRO, id: 'n3', tipo: 'SUSCRIPCION_VENCIDA' as const, referenciaId: null };
-    obtenerNotificacionesMock.mockResolvedValue({ items: [notificacionSuscripcion], nextCursor: null });
+    obtenerNotificacionesMock.mockResolvedValue({ items: [notificacionSuscripcion], siguienteCursor: null });
     marcarLeidaMock.mockResolvedValue({ ...notificacionSuscripcion, leida: true });
 
     const { getByTestId } = await renderWithProviders(<NotificationsInboxScreen />);
@@ -124,7 +124,7 @@ describe('NotificationsInboxScreen', () => {
 
   it('tocar una notificación ya leída navega sin volver a llamar al backend', async () => {
     const notificacionLeida = { ...NOTIFICACION_ENCUENTRO, leida: true };
-    obtenerNotificacionesMock.mockResolvedValue({ items: [notificacionLeida], nextCursor: null });
+    obtenerNotificacionesMock.mockResolvedValue({ items: [notificacionLeida], siguienteCursor: null });
 
     const { getByTestId } = await renderWithProviders(<NotificationsInboxScreen />);
     await waitFor(() => expect(getByTestId('notificacion-n1')).toBeTruthy());

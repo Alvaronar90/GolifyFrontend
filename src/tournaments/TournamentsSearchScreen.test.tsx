@@ -44,7 +44,7 @@ describe('TournamentsSearchScreen', () => {
 
   it('muestra el botón "Crear torneo" solo con Premium activo', async () => {
     obtenerMiSuscripcionMock.mockResolvedValue({ usuarioId: 'u1', tienePremium: true, activadaEn: '2026-08-01T00:00:00Z' });
-    buscarTorneosMock.mockResolvedValue({ items: [], nextCursor: null });
+    buscarTorneosMock.mockResolvedValue({ items: [], siguienteCursor: null });
 
     const { getByTestId } = await renderWithProviders(<TournamentsSearchScreen />);
 
@@ -54,7 +54,7 @@ describe('TournamentsSearchScreen', () => {
   });
 
   it('no muestra el botón "Crear torneo" sin Premium', async () => {
-    buscarTorneosMock.mockResolvedValue({ items: [], nextCursor: null });
+    buscarTorneosMock.mockResolvedValue({ items: [], siguienteCursor: null });
 
     const { queryByTestId, getByTestId } = await renderWithProviders(<TournamentsSearchScreen />);
 
@@ -63,7 +63,7 @@ describe('TournamentsSearchScreen', () => {
   });
 
   it('cargar más agrega la siguiente página', async () => {
-    buscarTorneosMock.mockResolvedValueOnce({ items: [TORNEO_1], nextCursor: 'cursor-2' }).mockResolvedValueOnce({ items: [TORNEO_2], nextCursor: null });
+    buscarTorneosMock.mockResolvedValueOnce({ items: [TORNEO_1], siguienteCursor: 'cursor-2' }).mockResolvedValueOnce({ items: [TORNEO_2], siguienteCursor: null });
 
     const { getByTestId } = await renderWithProviders(<TournamentsSearchScreen />);
     await waitFor(() => expect(getByTestId('torneos-cargar-mas')).toBeTruthy());
@@ -77,7 +77,7 @@ describe('TournamentsSearchScreen', () => {
   });
 
   it('sin resultados muestra un estado vacío', async () => {
-    buscarTorneosMock.mockResolvedValue({ items: [], nextCursor: null });
+    buscarTorneosMock.mockResolvedValue({ items: [], siguienteCursor: null });
 
     const { getByTestId } = await renderWithProviders(<TournamentsSearchScreen />);
 

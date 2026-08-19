@@ -46,7 +46,7 @@ export interface TournamentFormRequest {
 
 export interface TournamentsPage {
   items: Tournament[];
-  nextCursor: string | null;
+  siguienteCursor: string | null;
 }
 
 export type EstadoPartido = 'PENDIENTE' | 'JUGADO' | 'BYE';
