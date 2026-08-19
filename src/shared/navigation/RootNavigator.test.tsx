@@ -1,5 +1,5 @@
 import * as SecureStore from 'expo-secure-store';
-import { waitFor } from '@testing-library/react-native';
+import { fireEvent, waitFor } from '@testing-library/react-native';
 
 import { crearJwtDePrueba, renderWithProviders } from '../testUtils/renderWithProviders';
 import { useSessionStore } from '../session/sessionStore';
@@ -48,9 +48,14 @@ describe('RootNavigator', () => {
 
   it('con sesión guardada y /me exitoso muestra el shell principal', async () => {
     seedSesionGuardada();
-    globalThis.fetch = jest
-      .fn()
-      .mockResolvedValue(mockRespuesta(200, { id: 'usuario-1', email: 'jugador@test.com', rol: 'JUGADOR_BASICO', estado: 'ACTIVA' }));
+    globalThis.fetch = jest.fn().mockImplementation((url: string) => {
+      if (typeof url === 'string' && url.includes('/me')) {
+        return Promise.resolve(mockRespuesta(200, { id: 'usuario-1', email: 'jugador@test.com', rol: 'JUGADOR_BASICO', estado: 'ACTIVA' }));
+      }
+      // Cualquier otro endpoint (ej. /notifications de la campana, /courts de la tab "Canchas",
+      // ambos disparados al montar el shell principal): shape paginado vacío genérico.
+      return Promise.resolve(mockRespuesta(200, { items: [], nextCursor: null }));
+    });
 
     const { getAllByText } = await renderWithProviders(<RootNavigator />);
 
@@ -70,6 +75,53 @@ describe('RootNavigator', () => {
       expect(getByText('Reintentar')).toBeTruthy();
     });
     expect(SecureStore.deleteItemAsync).not.toHaveBeenCalled();
+  });
+
+  it('la campana de notificaciones muestra un indicador cuando hay no leídas y navega a la bandeja', async () => {
+    seedSesionGuardada();
+    globalThis.fetch = jest.fn().mockImplementation((url: string) => {
+      if (typeof url === 'string' && url.includes('/notifications')) {
+        return Promise.resolve(mockRespuesta(200, { items: [{ id: 'n1', usuarioId: 'usuario-1', tipo: 'ENCUENTRO_CANCELADO', mensaje: 'Cancelado', referenciaId: 'e1', leida: false, creadoEn: '2026-08-19T10:00:00Z' }], nextCursor: null }));
+      }
+      if (typeof url === 'string' && url.includes('/me')) {
+        return Promise.resolve(mockRespuesta(200, { id: 'usuario-1', email: 'jugador@test.com', rol: 'JUGADOR_BASICO', estado: 'ACTIVA' }));
+      }
+      // Cualquier otro endpoint (ej. /courts de la tab "Canchas", que monta por defecto): shape
+      // paginado vacío genérico, para no romper pantallas que no son objeto de este test.
+      return Promise.resolve(mockRespuesta(200, { items: [], nextCursor: null }));
+    });
+
+    const { getByTestId, getByText } = await renderWithProviders(<RootNavigator />);
+
+    await waitFor(() => {
+      expect(getByTestId('campana-notificaciones-indicador')).toBeTruthy();
+    });
+
+    await fireEvent.press(getByTestId('campana-notificaciones-boton'));
+
+    await waitFor(() => {
+      expect(getByText('Cancelado')).toBeTruthy();
+    });
+  });
+
+  it('la campana no muestra indicador sin notificaciones no leídas', async () => {
+    seedSesionGuardada();
+    globalThis.fetch = jest.fn().mockImplementation((url: string) => {
+      if (typeof url === 'string' && url.includes('/notifications')) {
+        return Promise.resolve(mockRespuesta(200, { items: [], nextCursor: null }));
+      }
+      if (typeof url === 'string' && url.includes('/me')) {
+        return Promise.resolve(mockRespuesta(200, { id: 'usuario-1', email: 'jugador@test.com', rol: 'JUGADOR_BASICO', estado: 'ACTIVA' }));
+      }
+      return Promise.resolve(mockRespuesta(200, { items: [], nextCursor: null }));
+    });
+
+    const { getByTestId, queryByTestId } = await renderWithProviders(<RootNavigator />);
+
+    await waitFor(() => {
+      expect(getByTestId('campana-notificaciones')).toBeTruthy();
+    });
+    expect(queryByTestId('campana-notificaciones-indicador')).toBeNull();
   });
 
   it('con sesión guardada, /me con 401 y refresh también con 401, cae al stack de auth', async () => {

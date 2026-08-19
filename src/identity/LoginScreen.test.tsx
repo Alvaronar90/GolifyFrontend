@@ -2,13 +2,19 @@ import { fireEvent, waitFor } from '@testing-library/react-native';
 
 import { ApiError } from '../shared/api/httpClient';
 import { useSessionStore } from '../shared/session/sessionStore';
-import { renderWithProviders } from '../shared/testUtils/renderWithProviders';
+import { crearJwtDePrueba, renderWithProviders } from '../shared/testUtils/renderWithProviders';
+import * as notificationsApi from '../notifications/api/notificationsApi';
+import * as deviceRegistration from '../notifications/deviceRegistration';
 import * as authApi from './api/authApi';
 import { LoginScreen } from './LoginScreen';
 
 jest.mock('./api/authApi');
+jest.mock('../notifications/api/notificationsApi');
+jest.mock('../notifications/deviceRegistration');
 
 const loginMock = authApi.login as jest.Mock;
+const registrarDispositivoMock = notificationsApi.registrarDispositivo as jest.Mock;
+const obtenerTokenDispositivoMock = deviceRegistration.obtenerTokenDispositivo as jest.Mock;
 
 async function enviar(getByTestId: (id: string) => any) {
   await fireEvent.changeText(getByTestId('login-email'), 'jugador@test.com');
@@ -19,7 +25,8 @@ async function enviar(getByTestId: (id: string) => any) {
 describe('LoginScreen', () => {
   beforeEach(() => {
     jest.resetAllMocks();
-    useSessionStore.setState({ sesion: null, hidratada: true });
+    useSessionStore.setState({ sesion: null, hidratada: true, dispositivoToken: null });
+    obtenerTokenDispositivoMock.mockResolvedValue(null);
   });
 
   it('login exitoso puebla la sesión con los tokens recibidos', async () => {
@@ -65,5 +72,33 @@ describe('LoginScreen', () => {
       expect(getByText('No se pudo conectar con el servidor. Revisá tu conexión e intentá de nuevo.')).toBeTruthy();
     });
     expect(getByTestId('login-email').props.value).toBe('jugador@test.com');
+  });
+
+  it('login exitoso registra el dispositivo cuando hay un token de push disponible', async () => {
+    loginMock.mockResolvedValue({ accessToken: crearJwtDePrueba({ sub: 'u1', rol: 'JUGADOR_BASICO' }), refreshToken: 'r', expiresInSeconds: 900 });
+    obtenerTokenDispositivoMock.mockResolvedValue('push-token-123');
+    registrarDispositivoMock.mockResolvedValue({ id: 'd1', usuarioId: 'u1', token: 'push-token-123', plataforma: 'ANDROID', creadoEn: '', actualizadoEn: '' });
+
+    const { getByTestId } = await renderWithProviders(<LoginScreen />);
+    await enviar(getByTestId);
+
+    await waitFor(() => {
+      expect(registrarDispositivoMock).toHaveBeenCalledWith(expect.objectContaining({ token: 'push-token-123' }));
+      expect(useSessionStore.getState().dispositivoToken).toBe('push-token-123');
+    });
+  });
+
+  it('login exitoso sin token de push disponible no bloquea ni falla', async () => {
+    loginMock.mockResolvedValue({ accessToken: crearJwtDePrueba({ sub: 'u1', rol: 'JUGADOR_BASICO' }), refreshToken: 'r', expiresInSeconds: 900 });
+    obtenerTokenDispositivoMock.mockResolvedValue(null);
+
+    const { getByTestId } = await renderWithProviders(<LoginScreen />);
+    await enviar(getByTestId);
+
+    await waitFor(() => {
+      expect(loginMock).toHaveBeenCalled();
+    });
+    expect(registrarDispositivoMock).not.toHaveBeenCalled();
+    expect(useSessionStore.getState().sesion).not.toBeNull();
   });
 });

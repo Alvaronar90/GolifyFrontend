@@ -1,7 +1,10 @@
 import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 import { create } from 'zustand';
 
 import { decodeJwt } from '../api/jwt';
+import { registrarDispositivo } from '../../notifications/api/notificationsApi';
+import { obtenerTokenDispositivo } from '../../notifications/deviceRegistration';
 
 const ACCESS_TOKEN_KEY = 'golify.accessToken';
 const REFRESH_TOKEN_KEY = 'golify.refreshToken';
@@ -26,8 +29,14 @@ interface SessionState {
   sesion: Sesion | null;
   /** false hasta que `hidratar()` termina de leer expo-secure-store en el arranque de la app. */
   hidratada: boolean;
+  /** Token de push del dispositivo ya registrado en el backend durante esta sesión, si se pudo
+   * obtener uno (D2 de add-notifications-core) — no se persiste, se re-obtiene en cada arranque. */
+  dispositivoToken: string | null;
   setSesion: (tokens: Tokens) => Promise<void>;
   actualizarPerfil: (perfil: { email: string; estado: string }) => void;
+  setDispositivoToken: (token: string | null) => void;
+  /** Best-effort (D2 de add-notifications-core) — nunca lanza, ver registrarDispositivoSiEsPosible. */
+  registrarDispositivoActual: () => Promise<void>;
   limpiarSesion: () => Promise<void>;
   hidratar: () => Promise<void>;
 }
@@ -50,6 +59,24 @@ function sesionDeTokens(tokens: Tokens, anterior: Sesion | null): Sesion {
 }
 
 /**
+ * Best-effort (D2 de add-notifications-core): obtiene un token de push si es posible y lo registra
+ * en el backend, guardándolo en el store para que `useLogout` sepa qué dar de baja. Cualquier fallo
+ * se ignora en silencio — nunca debe bloquear el arranque de la app ni el login.
+ */
+async function registrarDispositivoSiEsPosible(setDispositivoToken: (token: string | null) => void) {
+  try {
+    const token = await obtenerTokenDispositivo();
+    if (!token) {
+      return;
+    }
+    await registrarDispositivo({ token, plataforma: Platform.OS === 'ios' ? 'IOS' : 'ANDROID' });
+    setDispositivoToken(token);
+  } catch {
+    // Ignorado deliberadamente: el registro de dispositivo nunca debe bloquear sesión/login.
+  }
+}
+
+/**
  * Store de sesión (design.md D3/D5 de scaffold-frontend-project, D2 de add-identity-auth): tokens
  * y claims del JWT (usuarioId/rol) de un lado, `email`/`estado` del otro — estos últimos solo
  * vienen de `GET /me`, nunca se persisten (no son secretos y podrían quedar desactualizados; se
@@ -59,6 +86,7 @@ function sesionDeTokens(tokens: Tokens, anterior: Sesion | null): Sesion {
 export const useSessionStore = create<SessionState>((set, get) => ({
   sesion: null,
   hidratada: false,
+  dispositivoToken: null,
 
   setSesion: async (tokens) => {
     await SecureStore.setItemAsync(ACCESS_TOKEN_KEY, tokens.accessToken);
@@ -74,10 +102,14 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     set({ sesion: { ...sesionActual, ...perfil } });
   },
 
+  setDispositivoToken: (token) => set({ dispositivoToken: token }),
+
+  registrarDispositivoActual: () => registrarDispositivoSiEsPosible((token) => set({ dispositivoToken: token })),
+
   limpiarSesion: async () => {
     await SecureStore.deleteItemAsync(ACCESS_TOKEN_KEY);
     await SecureStore.deleteItemAsync(REFRESH_TOKEN_KEY);
-    set({ sesion: null });
+    set({ sesion: null, dispositivoToken: null });
   },
 
   hidratar: async () => {
@@ -88,6 +120,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     if (accessToken && refreshToken) {
       try {
         set({ sesion: sesionDeTokens({ accessToken, refreshToken }, null), hidratada: true });
+        void get().registrarDispositivoActual();
         return;
       } catch {
         // Token corrupto o ilegible: se descarta y se trata como "sin sesión".
