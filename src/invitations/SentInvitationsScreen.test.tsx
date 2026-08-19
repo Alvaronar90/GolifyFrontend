@@ -1,0 +1,126 @@
+import { fireEvent, waitFor } from '@testing-library/react-native';
+
+import { renderWithProviders } from '../shared/testUtils/renderWithProviders';
+import { ApiError } from '../shared/api/httpClient';
+import * as invitationsApi from './api/invitationsApi';
+import { SentInvitationsScreen } from './SentInvitationsScreen';
+
+jest.mock('./api/invitationsApi');
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useRoute: () => ({ params: { encuentroId: 'e1' } }),
+}));
+
+const obtenerEnviadasMock = invitationsApi.obtenerEnviadas as jest.Mock;
+const enviarInvitacionMock = invitationsApi.enviarInvitacion as jest.Mock;
+const cancelarInvitacionMock = invitationsApi.cancelarInvitacion as jest.Mock;
+
+const RECEPTOR_UUID = '11111111-2222-4333-8444-555555555555';
+
+const INVITACION_ENVIADA = {
+  id: 'i1',
+  tipoObjetivo: 'ENCUENTRO',
+  objetivoId: 'e1',
+  emisorId: 'u1',
+  emisorNombre: 'Ana',
+  emisorFotoUrl: null,
+  receptorId: RECEPTOR_UUID,
+  receptorNombre: 'Luis',
+  receptorFotoUrl: null,
+  estado: 'PENDIENTE',
+  creadoEn: '2026-08-01T00:00:00Z',
+  actualizadoEn: '2026-08-01T00:00:00Z',
+};
+
+describe('SentInvitationsScreen', () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    obtenerEnviadasMock.mockResolvedValue({ items: [] });
+  });
+
+  it('envío exitoso muestra la nueva invitación', async () => {
+    enviarInvitacionMock.mockResolvedValue(INVITACION_ENVIADA);
+
+    const { getByTestId } = await renderWithProviders(<SentInvitationsScreen />);
+    await waitFor(() => expect(getByTestId('invitaciones-enviadas-vacio')).toBeTruthy());
+
+    await fireEvent.changeText(getByTestId('invitaciones-receptor-id'), RECEPTOR_UUID);
+    await fireEvent.press(getByTestId('invitaciones-enviar'));
+
+    await waitFor(() => {
+      expect(enviarInvitacionMock).toHaveBeenCalledWith({ tipoObjetivo: 'ENCUENTRO', objetivoId: 'e1', receptorId: RECEPTOR_UUID });
+    });
+  });
+
+  it('409 receptor ya participa muestra un mensaje específico', async () => {
+    const error = new ApiError(409, 'Ya participa');
+    error.codigo = 'RECEPTOR_YA_PARTICIPA';
+    enviarInvitacionMock.mockRejectedValue(error);
+
+    const { getByTestId, getByText } = await renderWithProviders(<SentInvitationsScreen />);
+    await waitFor(() => expect(getByTestId('invitaciones-enviadas-vacio')).toBeTruthy());
+
+    await fireEvent.changeText(getByTestId('invitaciones-receptor-id'), RECEPTOR_UUID);
+    await fireEvent.press(getByTestId('invitaciones-enviar'));
+
+    await waitFor(() => {
+      expect(getByText('Ese jugador ya participa en el encuentro.')).toBeTruthy();
+    });
+  });
+
+  it('409 invitación duplicada muestra un mensaje específico', async () => {
+    const error = new ApiError(409, 'Duplicada');
+    error.codigo = 'INVITACION_PENDIENTE_DUPLICADA';
+    enviarInvitacionMock.mockRejectedValue(error);
+
+    const { getByTestId, getByText } = await renderWithProviders(<SentInvitationsScreen />);
+    await waitFor(() => expect(getByTestId('invitaciones-enviadas-vacio')).toBeTruthy());
+
+    await fireEvent.changeText(getByTestId('invitaciones-receptor-id'), RECEPTOR_UUID);
+    await fireEvent.press(getByTestId('invitaciones-enviar'));
+
+    await waitFor(() => {
+      expect(getByText('Ya le enviaste una invitación pendiente a ese jugador.')).toBeTruthy();
+    });
+  });
+
+  it('422 autoinvitación muestra un mensaje específico', async () => {
+    enviarInvitacionMock.mockRejectedValue(new ApiError(422, 'Autoinvitación'));
+
+    const { getByTestId, getByText } = await renderWithProviders(<SentInvitationsScreen />);
+    await waitFor(() => expect(getByTestId('invitaciones-enviadas-vacio')).toBeTruthy());
+
+    await fireEvent.changeText(getByTestId('invitaciones-receptor-id'), RECEPTOR_UUID);
+    await fireEvent.press(getByTestId('invitaciones-enviar'));
+
+    await waitFor(() => {
+      expect(getByText('No podés invitarte a vos mismo.')).toBeTruthy();
+    });
+  });
+
+  it('cancelar una invitación enviada', async () => {
+    obtenerEnviadasMock.mockResolvedValueOnce({ items: [INVITACION_ENVIADA] }).mockResolvedValue({ items: [{ ...INVITACION_ENVIADA, estado: 'CANCELADA' }] });
+    cancelarInvitacionMock.mockResolvedValue({ ...INVITACION_ENVIADA, estado: 'CANCELADA' });
+
+    const { getByTestId, getByText } = await renderWithProviders(<SentInvitationsScreen />);
+    await waitFor(() => expect(getByTestId('invitacion-cancelar-i1')).toBeTruthy());
+
+    await fireEvent.press(getByTestId('invitacion-cancelar-i1'));
+
+    await waitFor(() => {
+      expect(cancelarInvitacionMock).toHaveBeenCalledWith('i1');
+      expect(getByText('Luis — CANCELADA')).toBeTruthy();
+    });
+  });
+
+  it('error de red al cargar muestra mensaje con opción de reintentar', async () => {
+    obtenerEnviadasMock.mockRejectedValue(new Error('network down'));
+
+    const { getByText } = await renderWithProviders(<SentInvitationsScreen />);
+
+    await waitFor(() => {
+      expect(getByText('No se pudo conectar con el servidor.')).toBeTruthy();
+      expect(getByText('Reintentar')).toBeTruthy();
+    });
+  });
+});

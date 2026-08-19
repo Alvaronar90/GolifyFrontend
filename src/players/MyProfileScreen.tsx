@@ -1,3 +1,5 @@
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -6,11 +8,13 @@ import { Avatar, Button, HelperText, SegmentedButtons, Text, TextInput } from 'r
 
 import { ApiError } from '../shared/api/httpClient';
 import { useLogout } from '../identity/hooks/useLogout';
+import { useSessionStore } from '../shared/session/sessionStore';
 import { spacing } from '../shared/theme/theme';
 import { usePlayerMe } from './hooks/usePlayerMe';
 import { usePlayerPhotoUpload } from './hooks/usePlayerPhotoUpload';
 import { useUpdatePlayerMe } from './hooks/useUpdatePlayerMe';
 import type { NivelPreferido } from './api/types';
+import type { ProfileStackParamList } from './ProfileStack';
 
 interface FormValues {
   nombre: string;
@@ -24,6 +28,8 @@ const VALORES_VACIOS: FormValues = { nombre: '', ciudad: '', departamento: '', n
 /** Pantalla "Mi perfil" (players). Reemplaza al placeholder de identity — el botón de logout se
  * incorpora acá en vez de duplicarse (tasks.md 6.1). */
 export function MyProfileScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<ProfileStackParamList, 'MyProfile'>>();
+  const rol = useSessionStore((state) => state.sesion?.rol);
   const perfilQuery = usePlayerMe();
   const actualizar = useUpdatePlayerMe();
   const subirFoto = usePlayerPhotoUpload();
@@ -230,6 +236,20 @@ export function MyProfileScreen() {
       >
         Guardar
       </Button>
+
+      <Button testID="perfil-mis-invitaciones" mode="outlined" onPress={() => navigation.navigate('InvitationsInbox')} style={styles.boton}>
+        Mis invitaciones
+      </Button>
+
+      <Button testID="perfil-mi-plan" mode="outlined" onPress={() => navigation.navigate('MySubscription')} style={styles.boton}>
+        Mi plan
+      </Button>
+
+      {rol === 'ADMIN' ? (
+        <Button testID="perfil-admin-suscripciones" mode="outlined" onPress={() => navigation.navigate('SubscriptionsAdmin')} style={styles.boton}>
+          Administrar suscripciones
+        </Button>
+      ) : null}
 
       <Button mode="text" onPress={() => logout.mutate()} loading={logout.isPending} style={styles.boton}>
         Cerrar sesión

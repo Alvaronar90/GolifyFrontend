@@ -1,23 +1,32 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
+import { InvitationsInboxScreen } from '../invitations/InvitationsInboxScreen';
+import { MySubscriptionScreen } from '../subscriptions/MySubscriptionScreen';
+import { SubscriptionsAdminScreen } from '../subscriptions/SubscriptionsAdminScreen';
 import { MyProfileScreen } from './MyProfileScreen';
 import { PlayerProfileScreen } from './PlayerProfileScreen';
 
 export type ProfileStackParamList = {
   MyProfile: undefined;
   PlayerProfile: { usuarioId: string };
+  InvitationsInbox: undefined;
+  MySubscription: undefined;
+  SubscriptionsAdmin: undefined;
 };
 
 const Stack = createNativeStackNavigator<ProfileStackParamList>();
 
 /** Stack anidado dentro de la tab "Perfil" — permite navegar a un perfil ajeno (PlayerProfile) sin
- * perder la barra de tabs. Módulos futuros (equipos, encuentros, invitaciones) navegan acá con
- * `usuarioId` una vez tengan listados reales de jugadores. */
+ * perder la barra de tabs. Módulos futuros (equipos, torneos) navegan acá con `usuarioId` una vez
+ * tengan listados reales de jugadores. */
 export function ProfileStack() {
   return (
     <Stack.Navigator screenOptions={{ headerShown: false }}>
       <Stack.Screen name="MyProfile" component={MyProfileScreen} />
       <Stack.Screen name="PlayerProfile" component={PlayerProfileScreen} options={{ headerShown: true, title: 'Perfil' }} />
+      <Stack.Screen name="InvitationsInbox" component={InvitationsInboxScreen} options={{ headerShown: true, title: 'Mis invitaciones' }} />
+      <Stack.Screen name="MySubscription" component={MySubscriptionScreen} options={{ headerShown: true, title: 'Mi plan' }} />
+      <Stack.Screen name="SubscriptionsAdmin" component={SubscriptionsAdminScreen} options={{ headerShown: true, title: 'Suscripciones' }} />
     </Stack.Navigator>
   );
 }

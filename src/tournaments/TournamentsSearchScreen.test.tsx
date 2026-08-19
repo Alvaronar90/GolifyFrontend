@@ -1,0 +1,99 @@
+import { fireEvent, waitFor } from '@testing-library/react-native';
+
+import { useSessionStore } from '../shared/session/sessionStore';
+import { renderWithProviders } from '../shared/testUtils/renderWithProviders';
+import * as subscriptionsApi from '../subscriptions/api/subscriptionsApi';
+import * as tournamentsApi from './api/tournamentsApi';
+import { TournamentsSearchScreen } from './TournamentsSearchScreen';
+
+jest.mock('./api/tournamentsApi');
+jest.mock('../subscriptions/api/subscriptionsApi');
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ navigate: jest.fn() }),
+}));
+
+const buscarTorneosMock = tournamentsApi.buscarTorneos as jest.Mock;
+const obtenerMiSuscripcionMock = subscriptionsApi.obtenerMiSuscripcion as jest.Mock;
+
+const TORNEO_1 = {
+  id: 'tn1',
+  organizadorId: 'u1',
+  organizadorNombre: 'Ana',
+  organizadorFotoUrl: null,
+  nombre: 'Copa Verano',
+  descripcion: null,
+  ciudad: 'Pasto',
+  departamento: 'Nariño',
+  fechaInicio: '2026-09-01T00:00:00Z',
+  cupoMaximoEquipos: 8,
+  estado: 'ABIERTO',
+  equiposInscritos: 0,
+};
+
+const TORNEO_2 = { ...TORNEO_1, id: 'tn2', nombre: 'Copa Invierno' };
+
+const SESION = { accessToken: 'a', refreshToken: 'r', usuarioId: 'u1', rol: 'JUGADOR_PREMIUM' as const, email: 'ana@test.com', estado: 'ACTIVA' };
+
+describe('TournamentsSearchScreen', () => {
+  beforeEach(() => {
+    jest.resetAllMocks();
+    useSessionStore.setState({ sesion: SESION, hidratada: true });
+    obtenerMiSuscripcionMock.mockResolvedValue({ usuarioId: 'u1', tienePremium: false, activadaEn: null });
+  });
+
+  it('muestra el botón "Crear torneo" solo con Premium activo', async () => {
+    obtenerMiSuscripcionMock.mockResolvedValue({ usuarioId: 'u1', tienePremium: true, activadaEn: '2026-08-01T00:00:00Z' });
+    buscarTorneosMock.mockResolvedValue({ items: [], nextCursor: null });
+
+    const { getByTestId } = await renderWithProviders(<TournamentsSearchScreen />);
+
+    await waitFor(() => {
+      expect(getByTestId('torneos-crear')).toBeTruthy();
+    });
+  });
+
+  it('no muestra el botón "Crear torneo" sin Premium', async () => {
+    buscarTorneosMock.mockResolvedValue({ items: [], nextCursor: null });
+
+    const { queryByTestId, getByTestId } = await renderWithProviders(<TournamentsSearchScreen />);
+
+    await waitFor(() => expect(getByTestId('torneos-vacio')).toBeTruthy());
+    expect(queryByTestId('torneos-crear')).toBeNull();
+  });
+
+  it('cargar más agrega la siguiente página', async () => {
+    buscarTorneosMock.mockResolvedValueOnce({ items: [TORNEO_1], nextCursor: 'cursor-2' }).mockResolvedValueOnce({ items: [TORNEO_2], nextCursor: null });
+
+    const { getByTestId } = await renderWithProviders(<TournamentsSearchScreen />);
+    await waitFor(() => expect(getByTestId('torneos-cargar-mas')).toBeTruthy());
+
+    await fireEvent.press(getByTestId('torneos-cargar-mas'));
+
+    await waitFor(() => {
+      expect(getByTestId('torneo-item-tn1')).toBeTruthy();
+      expect(getByTestId('torneo-item-tn2')).toBeTruthy();
+    });
+  });
+
+  it('sin resultados muestra un estado vacío', async () => {
+    buscarTorneosMock.mockResolvedValue({ items: [], nextCursor: null });
+
+    const { getByTestId } = await renderWithProviders(<TournamentsSearchScreen />);
+
+    await waitFor(() => {
+      expect(getByTestId('torneos-vacio')).toBeTruthy();
+    });
+  });
+
+  it('error de red muestra mensaje con opción de reintentar', async () => {
+    buscarTorneosMock.mockRejectedValue(new Error('network down'));
+
+    const { getByText } = await renderWithProviders(<TournamentsSearchScreen />);
+
+    await waitFor(() => {
+      expect(getByText('No se pudo conectar con el servidor.')).toBeTruthy();
+      expect(getByText('Reintentar')).toBeTruthy();
+    });
+  });
+});

@@ -73,6 +73,7 @@ export function MatchDetailScreen() {
   const puedeUnirse = abierto && !yaParticipa && encuentro.cuposRestantes > 0;
   const puedeSalir = abierto && yaParticipa && !esOrganizador;
   const puedeCancelar = abierto && esOrganizador;
+  const puedeConvocar = abierto && esOrganizador && encuentroQuery.data.esFuturo;
 
   function verPerfil(participanteUsuarioId: string) {
     navigation.navigate('Perfil', { screen: 'PlayerProfile', params: { usuarioId: participanteUsuarioId } } as never);
@@ -135,6 +136,17 @@ export function MatchDetailScreen() {
           {encuentro.organizadorNombre ?? 'Organizador'}
         </Button>
       </View>
+
+      {puedeConvocar ? (
+        <Button
+          testID="encuentro-convocar"
+          mode="outlined"
+          onPress={() => navigation.navigate('SentInvitations', { encuentroId: encuentro.id })}
+          style={styles.boton}
+        >
+          Convocar jugadores
+        </Button>
+      ) : null}
 
       <Text variant="titleMedium">Participantes</Text>
       <FlatList

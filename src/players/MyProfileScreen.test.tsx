@@ -11,6 +11,10 @@ jest.mock('./api/playersApi');
 jest.mock('../identity/hooks/useLogout', () => ({
   useLogout: () => ({ mutate: jest.fn(), isPending: false }),
 }));
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ navigate: jest.fn() }),
+}));
 jest.mock('expo-image-picker', () => ({
   requestMediaLibraryPermissionsAsync: jest.fn(),
   launchImageLibraryAsync: jest.fn(),
@@ -160,5 +164,25 @@ describe('MyProfileScreen', () => {
       expect(getByText('El archivo no es una imagen soportada o supera el tamaño máximo permitido.')).toBeTruthy();
     });
     expect(getByTestId('perfil-foto').props.source).toEqual({ uri: 'https://cdn.test/anterior.jpg' });
+  });
+
+  it('el botón "Administrar suscripciones" aparece con rol ADMIN', async () => {
+    useSessionStore.setState({ sesion: { ...SESION_DE_PRUEBA, rol: 'ADMIN' }, hidratada: true });
+    obtenerMiPerfilMock.mockResolvedValue(PERFIL_COMPLETO);
+
+    const { getByTestId } = await renderWithProviders(<MyProfileScreen />);
+
+    await waitFor(() => {
+      expect(getByTestId('perfil-admin-suscripciones')).toBeTruthy();
+    });
+  });
+
+  it('el botón "Administrar suscripciones" no aparece para roles distintos de ADMIN', async () => {
+    obtenerMiPerfilMock.mockResolvedValue(PERFIL_COMPLETO);
+
+    const { getByTestId, queryByTestId } = await renderWithProviders(<MyProfileScreen />);
+
+    await waitFor(() => expect(getByTestId('perfil-mi-plan')).toBeTruthy());
+    expect(queryByTestId('perfil-admin-suscripciones')).toBeNull();
   });
 });

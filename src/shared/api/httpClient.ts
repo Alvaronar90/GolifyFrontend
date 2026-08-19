@@ -6,6 +6,11 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** Código de error de `invitations` (`{codigo, mensaje}`) — el resto de la API usa `{error}`
+     * sin código, donde esto queda `undefined`. Varios 409 de invitations comparten el mismo
+     * status (cupo lleno / ya participa / duplicada), así que solo el status no alcanza para
+     * distinguirlos; las pantallas de esa capability revisan este campo. */
+    public codigo?: string,
   ) {
     super(message);
   }
@@ -84,7 +89,7 @@ export async function apiFetch<T>(path: string, init: RequestInit = {}, yaReinte
 
   if (!response.ok) {
     const cuerpo = await response.json().catch(() => null);
-    throw new ApiError(response.status, cuerpo?.error ?? 'Error de red');
+    throw new ApiError(response.status, cuerpo?.error ?? cuerpo?.mensaje ?? 'Error de red', cuerpo?.codigo);
   }
 
   if (response.status === 204) {

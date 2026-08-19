@@ -4,7 +4,8 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { CourtsStack } from '../../courts/CourtsStack';
 import { MatchesStack } from '../../matches/MatchesStack';
 import { ProfileStack } from '../../players/ProfileStack';
-import { PlaceholderScreen } from '../components/PlaceholderScreen';
+import { TeamsStack } from '../../teams/TeamsStack';
+import { TournamentsStack } from '../../tournaments/TournamentsStack';
 
 export type MainTabsParamList = {
   Canchas: undefined;
@@ -38,8 +39,8 @@ export function MainTabs() {
     >
       <Tab.Screen name="Canchas" component={CourtsStack} />
       <Tab.Screen name="Encuentros" component={MatchesStack} />
-      <Tab.Screen name="Equipos">{() => <PlaceholderScreen titulo="Equipos" />}</Tab.Screen>
-      <Tab.Screen name="Torneos">{() => <PlaceholderScreen titulo="Torneos" />}</Tab.Screen>
+      <Tab.Screen name="Equipos" component={TeamsStack} />
+      <Tab.Screen name="Torneos" component={TournamentsStack} />
       <Tab.Screen name="Perfil" component={ProfileStack} />
     </Tab.Navigator>
   );

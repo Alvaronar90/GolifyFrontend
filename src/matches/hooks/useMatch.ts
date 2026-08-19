@@ -7,6 +7,9 @@ import type { MatchDetail } from '../api/types';
 export interface MatchResult {
   disponible: boolean;
   encuentro: MatchDetail | null;
+  /** Calculado en el momento del fetch, no del render (mismo motivo que useBooking: Date.now() es
+   * impuro y React lo prohíbe durante el render, incluso dentro de useMemo). */
+  esFuturo: boolean;
 }
 
 /** Convierte el 404 de "encuentro inexistente" en un resultado normal — mismo criterio que
@@ -14,10 +17,10 @@ export interface MatchResult {
 async function consultarEncuentroOAusente(id: string): Promise<MatchResult> {
   try {
     const encuentro = await obtenerEncuentro(id);
-    return { disponible: true, encuentro };
+    return { disponible: true, encuentro, esFuturo: new Date(encuentro.inicio).getTime() > Date.now() };
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) {
-      return { disponible: false, encuentro: null };
+      return { disponible: false, encuentro: null, esFuturo: false };
     }
     throw error;
   }
