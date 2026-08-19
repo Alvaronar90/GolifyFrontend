@@ -8,5 +8,11 @@ module.exports = defineConfig([
   prettierConfig,
   {
     ignores: ["dist/*"],
-  }
+  },
+  {
+    files: ["jest.setup.js"],
+    languageOptions: {
+      globals: { jest: "readonly" },
+    },
+  },
 ]);

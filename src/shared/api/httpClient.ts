@@ -1,5 +1,4 @@
-import { decodeJwt } from './jwt';
-import { type Rol, useSessionStore } from '../session/sessionStore';
+import { useSessionStore } from '../session/sessionStore';
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:8080';
 
@@ -46,13 +45,7 @@ async function refrescarToken(): Promise<string | null> {
     return null;
   }
   const tokens = (await response.json()) as TokensResponse;
-  const claims = decodeJwt(tokens.accessToken);
-  await setSesion({
-    accessToken: tokens.accessToken,
-    refreshToken: tokens.refreshToken,
-    usuarioId: claims.sub,
-    rol: claims.rol as Rol,
-  });
+  await setSesion(tokens);
   return tokens.accessToken;
 }
 

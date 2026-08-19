@@ -1,6 +1,7 @@
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 
+import { ProfileScreen } from '../../identity/ProfileScreen';
 import { PlaceholderScreen } from '../components/PlaceholderScreen';
 
 export type MainTabsParamList = {
@@ -37,7 +38,7 @@ export function MainTabs() {
       <Tab.Screen name="Encuentros">{() => <PlaceholderScreen titulo="Encuentros" />}</Tab.Screen>
       <Tab.Screen name="Equipos">{() => <PlaceholderScreen titulo="Equipos" />}</Tab.Screen>
       <Tab.Screen name="Torneos">{() => <PlaceholderScreen titulo="Torneos" />}</Tab.Screen>
-      <Tab.Screen name="Perfil">{() => <PlaceholderScreen titulo="Perfil" />}</Tab.Screen>
+      <Tab.Screen name="Perfil" component={ProfileScreen} />
     </Tab.Navigator>
   );
 }
