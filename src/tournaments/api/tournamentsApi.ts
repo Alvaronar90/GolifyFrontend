@@ -1,5 +1,5 @@
 import { apiFetch } from '../../shared/api/httpClient';
-import type { Tournament, TournamentDetail, TournamentFormRequest, TournamentsPage } from './types';
+import type { Match, MatchResultRequest, StandingsEntry, Tournament, TournamentDetail, TournamentFormRequest, TournamentsPage } from './types';
 
 export function crearTorneo(datos: TournamentFormRequest): Promise<Tournament> {
   return apiFetch<Tournament>('/tournaments', {
@@ -50,4 +50,23 @@ export function cancelarTorneo(id: string): Promise<Tournament> {
 
 export function retirarEquipo(id: string, equipoId: string): Promise<{ ok: true }> {
   return apiFetch<{ ok: true }>(`/tournaments/${id}/teams/${equipoId}`, { method: 'DELETE' });
+}
+
+export function iniciarTorneo(id: string): Promise<Tournament> {
+  return apiFetch<Tournament>(`/tournaments/${id}/start`, { method: 'POST' });
+}
+
+export function obtenerPartidos(id: string): Promise<{ items: Match[] }> {
+  return apiFetch<{ items: Match[] }>(`/tournaments/${id}/matches`);
+}
+
+export function registrarResultado(id: string, partidoId: string, datos: MatchResultRequest): Promise<Match> {
+  return apiFetch<Match>(`/tournaments/${id}/matches/${partidoId}/result`, {
+    method: 'POST',
+    body: JSON.stringify(datos),
+  });
+}
+
+export function obtenerTabla(id: string): Promise<{ items: StandingsEntry[] }> {
+  return apiFetch<{ items: StandingsEntry[] }>(`/tournaments/${id}/standings`);
 }

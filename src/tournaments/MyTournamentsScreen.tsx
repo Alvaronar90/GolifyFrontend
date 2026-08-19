@@ -8,6 +8,11 @@ import { useMyTournaments } from './hooks/useMyTournaments';
 import type { Tournament } from './api/types';
 import type { TournamentsStackParamList } from './TournamentsStack';
 
+const ETIQUETA_FORMATO: Record<string, string> = {
+  ELIMINACION_SIMPLE: 'Eliminación simple',
+  TODOS_CONTRA_TODOS: 'Todos contra todos',
+};
+
 export function MyTournamentsScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<TournamentsStackParamList>>();
   const misTorneos = useMyTournaments();
@@ -50,7 +55,7 @@ export function MyTournamentsScreen() {
       contentContainerStyle={styles.lista}
       renderItem={({ item }: { item: Tournament }) => (
         <Card testID={`mi-torneo-${item.id}`} style={styles.tarjeta} onPress={() => navigation.navigate('TournamentDetail', { tournamentId: item.id })}>
-          <Card.Title title={item.nombre} subtitle={item.ciudad} />
+          <Card.Title title={item.nombre} subtitle={`${item.ciudad} — ${ETIQUETA_FORMATO[item.formato] ?? item.formato}`} />
         </Card>
       )}
     />

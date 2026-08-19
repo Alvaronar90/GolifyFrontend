@@ -8,6 +8,7 @@ import { ApiError } from '../shared/api/httpClient';
 import { useSessionStore } from '../shared/session/sessionStore';
 import { spacing } from '../shared/theme/theme';
 import { useCancelTournament } from './hooks/useCancelTournament';
+import { useStartTournament } from './hooks/useStartTournament';
 import { useTournament } from './hooks/useTournament';
 import { useWithdrawTeam } from './hooks/useWithdrawTeam';
 import type { InscribedTeam } from './api/types';
@@ -21,7 +22,13 @@ const ETIQUETA_ESTADO: Record<string, string> = {
   FINALIZADO: 'Finalizado',
 };
 
+const ETIQUETA_FORMATO: Record<string, string> = {
+  ELIMINACION_SIMPLE: 'Eliminación simple',
+  TODOS_CONTRA_TODOS: 'Todos contra todos',
+};
+
 const ESTADOS_CANCELABLES = ['ABIERTO', 'SUSPENDIDO', 'EN_CURSO'];
+const ESTADOS_CON_CUADRO = ['EN_CURSO', 'FINALIZADO'];
 
 export function TournamentDetailScreen() {
   const navigationLocal = useNavigation<NativeStackNavigationProp<TournamentsStackParamList, 'TournamentDetail'>>();
@@ -34,8 +41,10 @@ export function TournamentDetailScreen() {
   const torneoQuery = useTournament(params.tournamentId);
   const cancelar = useCancelTournament(params.tournamentId);
   const retirar = useWithdrawTeam(params.tournamentId);
+  const iniciar = useStartTournament(params.tournamentId);
 
   const [confirmandoCancelacion, setConfirmandoCancelacion] = useState(false);
+  const [confirmandoInicio, setConfirmandoInicio] = useState(false);
 
   if (torneoQuery.isLoading) {
     return (
@@ -73,6 +82,9 @@ export function TournamentDetailScreen() {
   const puedeCancelar = ESTADOS_CANCELABLES.includes(torneo.estado) && esOrganizador;
   const puedeRetirar = torneo.estado === 'ABIERTO' && !!equipoPropioInscrito;
   const puedeConvocar = torneo.estado === 'ABIERTO' && esOrganizador;
+  const puedeIniciar = torneo.estado === 'ABIERTO' && esOrganizador && torneo.equiposInscritos >= 2;
+  const tieneCuadro = ESTADOS_CON_CUADRO.includes(torneo.estado);
+  const tieneTabla = tieneCuadro && torneo.formato === 'TODOS_CONTRA_TODOS';
 
   function verPerfil(participanteUsuarioId: string) {
     navigationCruzada.navigate('Perfil', { screen: 'PlayerProfile', params: { usuarioId: participanteUsuarioId } } as never);
@@ -92,6 +104,9 @@ export function TournamentDetailScreen() {
       <Text variant="bodyMedium">Inicio: {new Date(torneo.fechaInicio).toLocaleDateString()}</Text>
       <Text variant="bodyMedium" testID="torneo-estado">
         Estado: {ETIQUETA_ESTADO[torneo.estado] ?? torneo.estado}
+      </Text>
+      <Text variant="bodyMedium" testID="torneo-formato">
+        Formato: {ETIQUETA_FORMATO[torneo.formato] ?? torneo.formato}
       </Text>
       <Text variant="bodyMedium">
         Equipos inscritos: {torneo.equiposInscritos}/{torneo.cupoMaximoEquipos}
@@ -120,6 +135,16 @@ export function TournamentDetailScreen() {
         {puedeConvocar ? (
           <Button testID="torneo-convocar" onPress={() => navigationLocal.navigate('TournamentInvitations', { tournamentId: torneo.id })}>
             Convocar equipos
+          </Button>
+        ) : null}
+        {tieneCuadro ? (
+          <Button testID="torneo-ver-cuadro" onPress={() => navigationLocal.navigate('TournamentBracket', { tournamentId: torneo.id })}>
+            Ver cuadro
+          </Button>
+        ) : null}
+        {tieneTabla ? (
+          <Button testID="torneo-ver-tabla" onPress={() => navigationLocal.navigate('TournamentStandings', { tournamentId: torneo.id })}>
+            Tabla de posiciones
           </Button>
         ) : null}
       </View>
@@ -159,6 +184,33 @@ export function TournamentDetailScreen() {
         </Button>
       ) : null}
 
+      {iniciar.isError ? (
+        <Text variant="bodyMedium" style={styles.mensajeError}>
+          {mensajeErrorIniciar(iniciar.error)}
+        </Text>
+      ) : null}
+
+      {puedeIniciar ? (
+        confirmandoInicio ? (
+          <View style={styles.confirmacion} testID="torneo-confirmar-inicio">
+            <Text variant="bodyMedium">
+              Al iniciar el torneo se sortea el cuadro y ya no se admiten nuevas inscripciones ni
+              retiros de equipo. ¿Confirmás que querés iniciarlo?
+            </Text>
+            <View style={styles.filaBotones}>
+              <Button onPress={() => setConfirmandoInicio(false)}>Volver</Button>
+              <Button testID="torneo-confirmar-inicio-boton" mode="contained" onPress={() => iniciar.mutate()} loading={iniciar.isPending} disabled={iniciar.isPending}>
+                Confirmar inicio
+              </Button>
+            </View>
+          </View>
+        ) : (
+          <Button testID="torneo-iniciar" mode="outlined" onPress={() => setConfirmandoInicio(true)} style={styles.boton}>
+            Iniciar torneo
+          </Button>
+        )
+      ) : null}
+
       {cancelar.isError ? (
         <Text variant="bodyMedium" style={styles.mensajeError}>
           {mensajeErrorCancelar(cancelar.error)}
@@ -191,6 +243,13 @@ function mensajeErrorCancelar(error: unknown): string {
     return 'Este torneo ya no se puede cancelar.';
   }
   return 'No se pudo cancelar el torneo. Revisá tu conexión e intentá de nuevo.';
+}
+
+function mensajeErrorIniciar(error: unknown): string {
+  if (error instanceof ApiError && error.status === 409) {
+    return 'Se necesitan al menos 2 equipos inscritos, o el torneo ya no está abierto.';
+  }
+  return 'No se pudo iniciar el torneo. Revisá tu conexión e intentá de nuevo.';
 }
 
 const styles = StyleSheet.create({

@@ -1,7 +1,9 @@
-/** DTOs del contrato de backend citado en proposal.md (tournaments). Cuadros/resultados/tabla de
- * posiciones diferidos a add-tournament-brackets. */
+/** DTOs del contrato de backend citado en proposal.md (tournaments) más la extensión de
+ * add-tournament-brackets (formato, partidos, resultados, tabla de posiciones). */
 
 export type EstadoTorneo = 'ABIERTO' | 'SUSPENDIDO' | 'CANCELADO' | 'EN_CURSO' | 'FINALIZADO';
+
+export type FormatoTorneo = 'ELIMINACION_SIMPLE' | 'TODOS_CONTRA_TODOS';
 
 export interface Tournament {
   id: string;
@@ -15,6 +17,7 @@ export interface Tournament {
   fechaInicio: string;
   cupoMaximoEquipos: number;
   estado: EstadoTorneo;
+  formato: FormatoTorneo;
   equiposInscritos: number;
 }
 
@@ -38,9 +41,46 @@ export interface TournamentFormRequest {
   departamento: string;
   fechaInicio: string;
   cupoMaximoEquipos: number;
+  formato: FormatoTorneo;
 }
 
 export interface TournamentsPage {
   items: Tournament[];
   nextCursor: string | null;
+}
+
+export type EstadoPartido = 'PENDIENTE' | 'JUGADO' | 'BYE';
+
+export interface Match {
+  id: string;
+  ronda: number;
+  posicion: number;
+  equipoAId: string | null;
+  equipoANombre: string | null;
+  equipoBId: string | null;
+  equipoBNombre: string | null;
+  estado: EstadoPartido;
+  golesEquipoA: number | null;
+  golesEquipoB: number | null;
+  ganadorEquipoId: string | null;
+  ganadorEquipoNombre: string | null;
+}
+
+export interface MatchResultRequest {
+  golesEquipoA: number;
+  golesEquipoB: number;
+  ganadorEquipoId?: string;
+}
+
+export interface StandingsEntry {
+  equipoId: string;
+  equipoNombre: string;
+  partidosJugados: number;
+  ganados: number;
+  empatados: number;
+  perdidos: number;
+  golesFavor: number;
+  golesContra: number;
+  diferencia: number;
+  puntos: number;
 }

@@ -11,6 +11,11 @@ import { useTournamentsSearch } from './hooks/useTournamentsSearch';
 import type { Tournament } from './api/types';
 import type { TournamentsStackParamList } from './TournamentsStack';
 
+const ETIQUETA_FORMATO: Record<string, string> = {
+  ELIMINACION_SIMPLE: 'Eliminación simple',
+  TODOS_CONTRA_TODOS: 'Todos contra todos',
+};
+
 /** Mismo criterio de gating que TeamsSearchScreen: "Crear torneo" solo con Premium activo, el 403
  * del backend sigue siendo la verificación real. */
 export function TournamentsSearchScreen() {
@@ -62,7 +67,7 @@ export function TournamentsSearchScreen() {
           keyExtractor={(torneo) => torneo.id}
           renderItem={({ item }: { item: Tournament }) => (
             <Button testID={`torneo-item-${item.id}`} mode="outlined" onPress={() => navigation.navigate('TournamentDetail', { tournamentId: item.id })} style={styles.item}>
-              {`${item.nombre} — ${item.ciudad}`}
+              {`${item.nombre} — ${item.ciudad} — ${ETIQUETA_FORMATO[item.formato] ?? item.formato}`}
             </Button>
           )}
           ListFooterComponent={

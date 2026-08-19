@@ -3,5 +3,8 @@ export { TournamentDetailScreen } from './TournamentDetailScreen';
 export { TournamentFormScreen } from './TournamentFormScreen';
 export { MyTournamentsScreen } from './MyTournamentsScreen';
 export { TournamentInvitationsScreen } from './TournamentInvitationsScreen';
+export { TournamentBracketScreen } from './TournamentBracketScreen';
+export { MatchResultFormScreen } from './MatchResultFormScreen';
+export { TournamentStandingsScreen } from './TournamentStandingsScreen';
 export { TournamentsStack } from './TournamentsStack';
 export type { TournamentsStackParamList } from './TournamentsStack';

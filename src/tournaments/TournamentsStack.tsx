@@ -1,9 +1,12 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
+import { MatchResultFormScreen } from './MatchResultFormScreen';
 import { MyTournamentsScreen } from './MyTournamentsScreen';
+import { TournamentBracketScreen } from './TournamentBracketScreen';
 import { TournamentDetailScreen } from './TournamentDetailScreen';
 import { TournamentFormScreen } from './TournamentFormScreen';
 import { TournamentInvitationsScreen } from './TournamentInvitationsScreen';
+import { TournamentStandingsScreen } from './TournamentStandingsScreen';
 import { TournamentsSearchScreen } from './TournamentsSearchScreen';
 
 export type TournamentsStackParamList = {
@@ -12,6 +15,9 @@ export type TournamentsStackParamList = {
   TournamentForm: { tournamentId?: string };
   MyTournaments: undefined;
   TournamentInvitations: { tournamentId: string };
+  TournamentBracket: { tournamentId: string };
+  MatchResult: { tournamentId: string; partidoId: string };
+  TournamentStandings: { tournamentId: string };
 };
 
 const Stack = createNativeStackNavigator<TournamentsStackParamList>();
@@ -25,6 +31,9 @@ export function TournamentsStack() {
       <Stack.Screen name="TournamentForm" component={TournamentFormScreen} options={{ headerShown: true, title: 'Torneo' }} />
       <Stack.Screen name="MyTournaments" component={MyTournamentsScreen} options={{ headerShown: true, title: 'Mis torneos' }} />
       <Stack.Screen name="TournamentInvitations" component={TournamentInvitationsScreen} options={{ headerShown: true, title: 'Convocar equipos' }} />
+      <Stack.Screen name="TournamentBracket" component={TournamentBracketScreen} options={{ headerShown: true, title: 'Cuadro' }} />
+      <Stack.Screen name="MatchResult" component={MatchResultFormScreen} options={{ headerShown: true, title: 'Cargar resultado' }} />
+      <Stack.Screen name="TournamentStandings" component={TournamentStandingsScreen} options={{ headerShown: true, title: 'Tabla de posiciones' }} />
     </Stack.Navigator>
   );
 }

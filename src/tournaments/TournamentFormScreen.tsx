@@ -21,6 +21,11 @@ interface FormValues {
   cupoMaximoEquipos: string;
 }
 
+const ETIQUETA_FORMATO: Record<string, string> = {
+  ELIMINACION_SIMPLE: 'Eliminación simple',
+  TODOS_CONTRA_TODOS: 'Todos contra todos',
+};
+
 /** Mismo patrón de creación/edición compartida que TeamFormScreen (D3 de design.md), con dos
  * campos propios de torneo: fecha de inicio y cupo máximo de equipos. */
 export function TournamentFormScreen() {
@@ -47,6 +52,9 @@ export function TournamentFormScreen() {
     formState: { errors },
   } = useForm<FormValues>({ defaultValues: { nombre: '', descripcion: '', ciudad: CIUDADES_DISPONIBLES[0].ciudad, cupoMaximoEquipos: '4' } });
 
+  const [formato, setFormato] = useState<string>('');
+  const [formatoNoElegido, setFormatoNoElegido] = useState(false);
+
   useEffect(() => {
     if (tournamentId && torneoExistente.data?.torneo && !torneoYaCargado.current) {
       const { torneo } = torneoExistente.data;
@@ -57,6 +65,7 @@ export function TournamentFormScreen() {
         cupoMaximoEquipos: String(torneo.cupoMaximoEquipos),
       });
       setFechaInicio(new Date(torneo.fechaInicio));
+      setFormato(torneo.formato);
       torneoYaCargado.current = true;
     }
   }, [tournamentId, torneoExistente.data, reset]);
@@ -89,6 +98,11 @@ export function TournamentFormScreen() {
     if (!Number.isInteger(cupo) || cupo < 2) {
       return;
     }
+    if (!formato) {
+      setFormatoNoElegido(true);
+      return;
+    }
+    setFormatoNoElegido(false);
     // Sin re-chequeo de "fecha pasada" acá: el DateTimePicker de fechaInicio ya tiene
     // minimumDate={new Date()}, así que no hay forma de llegar hasta acá con una fecha pasada a
     // través de la UI — validar de nuevo sería validar un estado inalcanzable.
@@ -101,6 +115,7 @@ export function TournamentFormScreen() {
         departamento: opcion.departamento,
         fechaInicio: fechaInicio.toISOString(),
         cupoMaximoEquipos: cupo,
+        formato: formato as 'ELIMINACION_SIMPLE' | 'TODOS_CONTRA_TODOS',
       });
       if (tournamentId) {
         navigation.goBack();
@@ -169,6 +184,31 @@ export function TournamentFormScreen() {
           }}
         />
       ) : null}
+
+      <Text variant="titleMedium">Formato</Text>
+      {tournamentId ? (
+        <Text testID="torneo-form-formato-lectura" variant="bodyMedium" style={styles.campo}>
+          {ETIQUETA_FORMATO[formato] ?? formato}
+        </Text>
+      ) : (
+        <>
+          <SegmentedButtons
+            value={formato}
+            onValueChange={(valor) => {
+              setFormato(valor);
+              setFormatoNoElegido(false);
+            }}
+            buttons={[
+              { value: 'ELIMINACION_SIMPLE', label: ETIQUETA_FORMATO.ELIMINACION_SIMPLE },
+              { value: 'TODOS_CONTRA_TODOS', label: ETIQUETA_FORMATO.TODOS_CONTRA_TODOS },
+            ]}
+            style={styles.campo}
+          />
+          <HelperText type="error" visible={formatoNoElegido}>
+            Elegí un formato para el torneo.
+          </HelperText>
+        </>
+      )}
 
       <Controller
         control={control}

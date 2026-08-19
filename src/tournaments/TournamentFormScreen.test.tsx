@@ -31,6 +31,7 @@ const TORNEO_EXISTENTE = {
   fechaInicio: '2026-09-01T00:00:00Z',
   cupoMaximoEquipos: 8,
   estado: 'ABIERTO',
+  formato: 'ELIMINACION_SIMPLE',
   equiposInscritos: 2,
 };
 
@@ -43,14 +44,15 @@ describe('TournamentFormScreen', () => {
     mockUseRoute.mockReturnValue({ params: {} });
     crearTorneoMock.mockResolvedValue(TORNEO_EXISTENTE);
 
-    const { getByTestId } = await renderWithProviders(<TournamentFormScreen />);
+    const { getByTestId, getByText } = await renderWithProviders(<TournamentFormScreen />);
 
     await fireEvent.changeText(getByTestId('torneo-form-nombre'), 'Copa Verano');
+    await fireEvent.press(getByText('Eliminación simple'));
     await fireEvent.press(getByTestId('torneo-form-guardar'));
 
     await waitFor(() => {
       expect(crearTorneoMock).toHaveBeenCalledWith(
-        expect.objectContaining({ nombre: 'Copa Verano', ciudad: 'Pasto', departamento: 'Nariño', cupoMaximoEquipos: 4 }),
+        expect.objectContaining({ nombre: 'Copa Verano', ciudad: 'Pasto', departamento: 'Nariño', cupoMaximoEquipos: 4, formato: 'ELIMINACION_SIMPLE' }),
       );
       expect(mockReplace).toHaveBeenCalledWith('TournamentDetail', { tournamentId: 'tn1' });
     });
@@ -71,16 +73,33 @@ describe('TournamentFormScreen', () => {
     expect(crearTorneoMock).not.toHaveBeenCalled();
   });
 
-  it('edición precarga los datos existentes', async () => {
+  it('sin elegir formato bloquea el envío en cliente', async () => {
+    mockUseRoute.mockReturnValue({ params: {} });
+
+    const { getByTestId, getByText } = await renderWithProviders(<TournamentFormScreen />);
+
+    await fireEvent.changeText(getByTestId('torneo-form-nombre'), 'Copa Verano');
+    await fireEvent.press(getByTestId('torneo-form-guardar'));
+
+    await waitFor(() => {
+      expect(getByText('Elegí un formato para el torneo.')).toBeTruthy();
+    });
+    expect(crearTorneoMock).not.toHaveBeenCalled();
+  });
+
+  it('edición precarga los datos existentes y muestra el formato de solo lectura', async () => {
     mockUseRoute.mockReturnValue({ params: { tournamentId: 'tn1' } });
     obtenerTorneoMock.mockResolvedValue({ ...TORNEO_EXISTENTE, equipos: [] });
 
-    const { getByTestId } = await renderWithProviders(<TournamentFormScreen />);
+    const { getByTestId, getByText, queryByText } = await renderWithProviders(<TournamentFormScreen />);
 
     await waitFor(() => {
       expect(getByTestId('torneo-form-nombre').props.value).toBe('Copa Verano');
       expect(getByTestId('torneo-form-cupo').props.value).toBe('8');
+      expect(getByText('Eliminación simple')).toBeTruthy();
     });
+    // En modo edición no se ofrece el selector interactivo, solo el texto de solo lectura.
+    expect(queryByText('Todos contra todos')).toBeNull();
   });
 
   it('403 muestra un mensaje explicando que se necesita Premium', async () => {
@@ -89,6 +108,7 @@ describe('TournamentFormScreen', () => {
 
     const { getByTestId, getByText } = await renderWithProviders(<TournamentFormScreen />);
     await fireEvent.changeText(getByTestId('torneo-form-nombre'), 'Copa Verano');
+    await fireEvent.press(getByText('Eliminación simple'));
     await fireEvent.press(getByTestId('torneo-form-guardar'));
 
     await waitFor(() => {
@@ -117,6 +137,7 @@ describe('TournamentFormScreen', () => {
 
     const { getByTestId, getByText } = await renderWithProviders(<TournamentFormScreen />);
     await fireEvent.changeText(getByTestId('torneo-form-nombre'), 'Copa Verano');
+    await fireEvent.press(getByText('Eliminación simple'));
     await fireEvent.press(getByTestId('torneo-form-guardar'));
 
     await waitFor(() => {
