@@ -1,3 +1,4 @@
-// Pantallas y hooks del módulo players. Sin implementar todavía — corresponde a una
-// capability futura de frontend con el mismo change-id que su contraparte en backend.
-export {};
+export { MyProfileScreen } from './MyProfileScreen';
+export { PlayerProfileScreen } from './PlayerProfileScreen';
+export { ProfileStack } from './ProfileStack';
+export type { ProfileStackParamList } from './ProfileStack';

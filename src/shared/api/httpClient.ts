@@ -58,7 +58,12 @@ async function refrescarToken(): Promise<string | null> {
 export async function apiFetch<T>(path: string, init: RequestInit = {}, yaReintentado = false): Promise<T> {
   const { sesion } = useSessionStore.getState();
   const headers = new Headers(init.headers);
-  headers.set('Content-Type', 'application/json');
+  // `FormData` (subida multipart) no debe llevar un Content-Type fijo — fetch genera el suyo
+  // propio con el boundary correcto; fijarlo a mano rompe el parseo del lado servidor (D1).
+  const esFormData = typeof FormData !== 'undefined' && init.body instanceof FormData;
+  if (!esFormData) {
+    headers.set('Content-Type', 'application/json');
+  }
   if (sesion) {
     headers.set('Authorization', `Bearer ${sesion.accessToken}`);
   }

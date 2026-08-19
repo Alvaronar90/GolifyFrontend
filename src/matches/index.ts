@@ -1,3 +1,6 @@
-// Pantallas y hooks del módulo matches. Sin implementar todavía — corresponde a una
-// capability futura de frontend con el mismo change-id que su contraparte en backend.
-export {};
+export { MatchesSearchScreen } from './MatchesSearchScreen';
+export { MatchDetailScreen } from './MatchDetailScreen';
+export { MatchCreateScreen } from './MatchCreateScreen';
+export { MyMatchesScreen } from './MyMatchesScreen';
+export { MatchesStack } from './MatchesStack';
+export type { MatchesStackParamList } from './MatchesStack';

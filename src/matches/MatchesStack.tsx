@@ -1,0 +1,27 @@
+import { createNativeStackNavigator } from '@react-navigation/native-stack';
+
+import { MatchCreateScreen } from './MatchCreateScreen';
+import { MatchDetailScreen } from './MatchDetailScreen';
+import { MatchesSearchScreen } from './MatchesSearchScreen';
+import { MyMatchesScreen } from './MyMatchesScreen';
+
+export type MatchesStackParamList = {
+  MatchesHome: undefined;
+  MatchDetail: { encuentroId: string };
+  MatchCreate: { reservaId?: string };
+  MyMatches: undefined;
+};
+
+const Stack = createNativeStackNavigator<MatchesStackParamList>();
+
+/** Stack anidado dentro de la tab "Encuentros" — mismo patrón que CourtsStack/ProfileStack. */
+export function MatchesStack() {
+  return (
+    <Stack.Navigator screenOptions={{ headerShown: false }}>
+      <Stack.Screen name="MatchesHome" component={MatchesSearchScreen} />
+      <Stack.Screen name="MatchDetail" component={MatchDetailScreen} options={{ headerShown: true, title: 'Encuentro' }} />
+      <Stack.Screen name="MatchCreate" component={MatchCreateScreen} options={{ headerShown: true, title: 'Crear encuentro' }} />
+      <Stack.Screen name="MyMatches" component={MyMatchesScreen} options={{ headerShown: true, title: 'Mis encuentros' }} />
+    </Stack.Navigator>
+  );
+}
