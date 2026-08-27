@@ -4,10 +4,12 @@ import * as ImagePicker from 'expo-image-picker';
 import { ApiError } from '../shared/api/httpClient';
 import { useSessionStore } from '../shared/session/sessionStore';
 import { renderWithProviders } from '../shared/testUtils/renderWithProviders';
+import * as locationsApi from '../locations/api/locationsApi';
 import * as playersApi from './api/playersApi';
 import { MyProfileScreen } from './MyProfileScreen';
 
 jest.mock('./api/playersApi');
+jest.mock('../locations/api/locationsApi');
 jest.mock('../identity/hooks/useLogout', () => ({
   useLogout: () => ({ mutate: jest.fn(), isPending: false }),
 }));
@@ -24,6 +26,8 @@ jest.mock('expo-image-picker', () => ({
 const obtenerMiPerfilMock = playersApi.obtenerMiPerfil as jest.Mock;
 const actualizarMiPerfilMock = playersApi.actualizarMiPerfil as jest.Mock;
 const subirFotoPerfilMock = playersApi.subirFotoPerfil as jest.Mock;
+const obtenerDepartamentosMock = locationsApi.obtenerDepartamentos as jest.Mock;
+const obtenerMunicipiosMock = locationsApi.obtenerMunicipios as jest.Mock;
 const requestPermisoMock = ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock;
 const launchGaleriaMock = ImagePicker.launchImageLibraryAsync as jest.Mock;
 
@@ -41,11 +45,18 @@ const SESION_DE_PRUEBA = {
   estado: 'ACTIVA',
 };
 
+const DEPARTAMENTOS = [{ id: 4, codigo: '76', descripcion: 'Valle del Cauca' }];
+const MUNICIPIOS = [{ id: 40, codigo: '76001', descripcion: 'Cali' }];
+
 const PERFIL_VACIO = {
   usuarioId: 'u1',
   nombre: null,
-  ciudad: null,
-  departamento: null,
+  generoBase: null,
+  juegaMixto: false,
+  departamentoId: null,
+  departamentoNombre: null,
+  municipioId: null,
+  municipioNombre: null,
   nivelPreferido: null,
   fotoUrl: null,
   edad: 30,
@@ -54,8 +65,12 @@ const PERFIL_VACIO = {
 const PERFIL_COMPLETO = {
   usuarioId: 'u1',
   nombre: 'Ana',
-  ciudad: 'Bogotá',
-  departamento: 'Cundinamarca',
+  generoBase: 'FEMENINO',
+  juegaMixto: true,
+  departamentoId: 4,
+  departamentoNombre: 'Valle del Cauca',
+  municipioId: 40,
+  municipioNombre: 'Cali',
   nivelPreferido: 'INTERMEDIO',
   fotoUrl: null,
   edad: 30,
@@ -64,7 +79,9 @@ const PERFIL_COMPLETO = {
 describe('MyProfileScreen', () => {
   beforeEach(() => {
     jest.resetAllMocks();
-    useSessionStore.setState({ sesion: SESION_DE_PRUEBA, hidratada: true });
+    useSessionStore.setState({ sesion: SESION_DE_PRUEBA, hidratada: true, bienvenidaPendiente: false });
+    obtenerDepartamentosMock.mockResolvedValue(DEPARTAMENTOS);
+    obtenerMunicipiosMock.mockResolvedValue(MUNICIPIOS);
   });
 
   it('perfil sin completar muestra el estado "completa tu perfil" y la foto deshabilitada', async () => {
@@ -91,10 +108,57 @@ describe('MyProfileScreen', () => {
     await waitFor(() => {
       expect(actualizarMiPerfilMock).toHaveBeenCalledWith({
         nombre: 'Ana',
-        ciudad: undefined,
-        departamento: undefined,
+        generoBase: null,
+        juegaMixto: false,
+        departamentoId: null,
+        municipioId: null,
         nivelPreferido: undefined,
       });
+    });
+  });
+
+  it('editar la ubicación de un perfil ya completado envía el nuevo departamento/municipio', async () => {
+    obtenerMiPerfilMock.mockResolvedValue(PERFIL_COMPLETO);
+    actualizarMiPerfilMock.mockResolvedValue(PERFIL_COMPLETO);
+    obtenerDepartamentosMock.mockResolvedValue([...DEPARTAMENTOS, { id: 1, codigo: '52', descripcion: 'Nariño' }]);
+    obtenerMunicipiosMock.mockImplementation((departamentoId: number) =>
+      Promise.resolve(departamentoId === 1 ? [{ id: 10, codigo: '52001', descripcion: 'Pasto' }] : MUNICIPIOS),
+    );
+
+    const { getByTestId, getByText } = await renderWithProviders(<MyProfileScreen />);
+    await waitFor(() => expect(getByTestId('perfil-nombre').props.value).toBe('Ana'));
+
+    await fireEvent.press(getByTestId('ubicacion-departamento-icono'));
+    await waitFor(() => expect(getByText('Nariño')).toBeTruthy());
+    await fireEvent.press(getByText('Nariño'));
+
+    await fireEvent.press(getByTestId('ubicacion-municipio-icono'));
+    await waitFor(() => expect(getByText('Pasto')).toBeTruthy());
+    await fireEvent.press(getByText('Pasto'));
+
+    await fireEvent.press(getByTestId('perfil-guardar'));
+
+    await waitFor(() => {
+      expect(actualizarMiPerfilMock).toHaveBeenCalledWith(
+        expect.objectContaining({ nombre: 'Ana', departamentoId: 1, municipioId: 10 }),
+      );
+    });
+  });
+
+  it('editar el género de juego de un perfil ya completado desmarca la categoría anterior', async () => {
+    obtenerMiPerfilMock.mockResolvedValue(PERFIL_COMPLETO);
+    actualizarMiPerfilMock.mockResolvedValue(PERFIL_COMPLETO);
+
+    const { getByTestId } = await renderWithProviders(<MyProfileScreen />);
+    await waitFor(() => expect(getByTestId('genero-femenino').props.accessibilityState.checked).toBe(true));
+
+    await fireEvent.press(getByTestId('genero-masculino'));
+    await fireEvent.press(getByTestId('perfil-guardar'));
+
+    await waitFor(() => {
+      expect(actualizarMiPerfilMock).toHaveBeenCalledWith(
+        expect.objectContaining({ generoBase: 'MASCULINO', juegaMixto: true }),
+      );
     });
   });
 
@@ -119,13 +183,13 @@ describe('MyProfileScreen', () => {
     const { getByTestId, getByText } = await renderWithProviders(<MyProfileScreen />);
     await waitFor(() => expect(getByTestId('perfil-nombre').props.value).toBe('Ana'));
 
-    await fireEvent.changeText(getByTestId('perfil-ciudad'), 'Medellín');
+    await fireEvent.changeText(getByTestId('perfil-nombre'), 'Ana Actualizada');
     await fireEvent.press(getByTestId('perfil-guardar'));
 
     await waitFor(() => {
       expect(getByText('No se pudo guardar el perfil. Revisá tu conexión e intentá de nuevo.')).toBeTruthy();
     });
-    expect(getByTestId('perfil-ciudad').props.value).toBe('Medellín');
+    expect(getByTestId('perfil-nombre').props.value).toBe('Ana Actualizada');
   });
 
   it('subir una foto exitosa actualiza la foto mostrada', async () => {
@@ -166,8 +230,23 @@ describe('MyProfileScreen', () => {
     expect(getByTestId('perfil-foto').props.source).toEqual({ uri: 'https://cdn.test/anterior.jpg' });
   });
 
+  it('si el perfil llega vacío y luego se completa en segundo plano (registro combinado), el formulario se actualiza con los datos nuevos', async () => {
+    // Reproduce la carrera de integrate-registration-player-onboarding: MyProfileScreen ya montó
+    // y ejecutó su primer GET /players/me (todavía vacío) cuando el tercer paso del registro
+    // (PUT /players/me, en RegistroScreen) recién termina e invalida ['players','me'].
+    obtenerMiPerfilMock.mockResolvedValueOnce(PERFIL_VACIO).mockResolvedValue(PERFIL_COMPLETO);
+
+    const { getByTestId, queryClient } = await renderWithProviders(<MyProfileScreen />);
+    await waitFor(() => expect(getByTestId('perfil-nombre').props.value).toBe(''));
+
+    await queryClient.invalidateQueries({ queryKey: ['players', 'me'] });
+
+    await waitFor(() => expect(getByTestId('perfil-nombre').props.value).toBe('Ana'));
+    expect(getByTestId('genero-femenino').props.accessibilityState.checked).toBe(true);
+  });
+
   it('el botón "Administrar suscripciones" aparece con rol ADMIN', async () => {
-    useSessionStore.setState({ sesion: { ...SESION_DE_PRUEBA, rol: 'ADMIN' }, hidratada: true });
+    useSessionStore.setState({ sesion: { ...SESION_DE_PRUEBA, rol: 'ADMIN' }, hidratada: true, bienvenidaPendiente: false });
     obtenerMiPerfilMock.mockResolvedValue(PERFIL_COMPLETO);
 
     const { getByTestId } = await renderWithProviders(<MyProfileScreen />);
@@ -184,5 +263,34 @@ describe('MyProfileScreen', () => {
 
     await waitFor(() => expect(getByTestId('perfil-mi-plan')).toBeTruthy());
     expect(queryByTestId('perfil-admin-suscripciones')).toBeNull();
+  });
+
+  describe('modal de bienvenida', () => {
+    it('con bienvenidaPendiente=true muestra el modal una vez y limpia el flag', async () => {
+      useSessionStore.setState({ sesion: SESION_DE_PRUEBA, hidratada: true, bienvenidaPendiente: true });
+      obtenerMiPerfilMock.mockResolvedValue(PERFIL_COMPLETO);
+
+      const { getByTestId, getByText } = await renderWithProviders(<MyProfileScreen />);
+
+      await waitFor(() => {
+        expect(getByText('¡Bienvenido a Golify!')).toBeTruthy();
+      });
+      expect(useSessionStore.getState().bienvenidaPendiente).toBe(false);
+
+      await fireEvent.press(getByTestId('modal-bienvenida-cerrar'));
+      await waitFor(() => {
+        expect(useSessionStore.getState().bienvenidaPendiente).toBe(false);
+      });
+    });
+
+    it('sin bienvenidaPendiente no muestra el modal (sesión restaurada o login manual)', async () => {
+      obtenerMiPerfilMock.mockResolvedValue(PERFIL_COMPLETO);
+
+      const { queryByText } = await renderWithProviders(<MyProfileScreen />);
+
+      await waitFor(() => {
+        expect(queryByText('¡Bienvenido a Golify!')).toBeNull();
+      });
+    });
   });
 });

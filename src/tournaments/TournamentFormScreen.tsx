@@ -1,13 +1,17 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, HelperText, SegmentedButtons, Text, TextInput } from 'react-native-paper';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { HelperText, SegmentedButtons, Text } from 'react-native-paper';
 
-import { CIUDADES_DISPONIBLES } from '../courts/catalog';
+import { CIUDADES_DISPONIBLES } from '../shared/catalog';
+import { CampoFecha } from '../shared/components/CampoFecha';
 import { ApiError } from '../shared/api/httpClient';
+import { AppButton } from '../shared/components/Button';
+import { AppTextField } from '../shared/components/Input';
+import { EmptyState } from '../shared/components/EmptyState';
+import { LoadingState } from '../shared/components/LoadingState';
 import { spacing } from '../shared/theme/theme';
 import { useCreateTournament } from './hooks/useCreateTournament';
 import { useTournament } from './hooks/useTournament';
@@ -43,7 +47,6 @@ export function TournamentFormScreen() {
     d.setDate(d.getDate() + 7);
     return d;
   });
-  const [mostrarSelectorFecha, setMostrarSelectorFecha] = useState(false);
 
   const {
     control,
@@ -71,19 +74,11 @@ export function TournamentFormScreen() {
   }, [tournamentId, torneoExistente.data, reset]);
 
   if (tournamentId && torneoExistente.isLoading) {
-    return (
-      <View style={styles.centro} testID="torneo-form-cargando">
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <LoadingState testID="torneo-form-cargando" />;
   }
 
   if (tournamentId && !torneoExistente.data?.disponible) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium">Este torneo ya no existe.</Text>
-      </View>
-    );
+    return <EmptyState message="Este torneo ya no existe." />;
   }
 
   const mutacion = tournamentId ? editar : crear;
@@ -138,12 +133,14 @@ export function TournamentFormScreen() {
         name="nombre"
         rules={{ required: true }}
         render={({ field }) => (
-          <View style={styles.campo}>
-            <TextInput testID="torneo-form-nombre" label="Nombre" value={field.value} onChangeText={field.onChange} error={!!errors.nombre} />
-            <HelperText type="error" visible={!!errors.nombre}>
-              El nombre es obligatorio.
-            </HelperText>
-          </View>
+          <AppTextField
+            testID="torneo-form-nombre"
+            label="Nombre"
+            value={field.value}
+            onChangeText={field.onChange}
+            error={!!errors.nombre}
+            helperText={errors.nombre ? 'El nombre es obligatorio.' : undefined}
+          />
         )}
       />
 
@@ -151,9 +148,13 @@ export function TournamentFormScreen() {
         control={control}
         name="descripcion"
         render={({ field }) => (
-          <View style={styles.campo}>
-            <TextInput testID="torneo-form-descripcion" label="Descripción" value={field.value} onChangeText={field.onChange} multiline />
-          </View>
+          <AppTextField
+            testID="torneo-form-descripcion"
+            label="Descripción"
+            value={field.value}
+            onChangeText={field.onChange}
+            multiline
+          />
         )}
       />
 
@@ -168,22 +169,15 @@ export function TournamentFormScreen() {
       />
 
       <Text variant="titleMedium">Fecha de inicio</Text>
-      <Button testID="torneo-form-fecha" mode="outlined" onPress={() => setMostrarSelectorFecha(true)} style={styles.campo}>
-        {fechaInicio.toLocaleDateString()}
-      </Button>
-      {mostrarSelectorFecha ? (
-        <DateTimePicker
-          value={fechaInicio}
-          mode="date"
-          minimumDate={new Date()}
-          onChange={(_evento, seleccion) => {
-            setMostrarSelectorFecha(false);
-            if (seleccion) {
-              setFechaInicio(seleccion);
-            }
-          }}
-        />
-      ) : null}
+      <CampoFecha
+        testID="torneo-form-fecha"
+        modo="date"
+        valor={fechaInicio}
+        onCambiar={setFechaInicio}
+        etiquetaVacia="Seleccionar fecha"
+        minimumDate={new Date()}
+        style={styles.campo}
+      />
 
       <Text variant="titleMedium">Formato</Text>
       {tournamentId ? (
@@ -215,19 +209,15 @@ export function TournamentFormScreen() {
         name="cupoMaximoEquipos"
         rules={{ required: true, validate: cupoInvalido }}
         render={({ field }) => (
-          <View style={styles.campo}>
-            <TextInput
-              testID="torneo-form-cupo"
-              label="Cupo máximo de equipos"
-              value={field.value}
-              onChangeText={field.onChange}
-              keyboardType="number-pad"
-              error={!!errors.cupoMaximoEquipos}
-            />
-            <HelperText type="error" visible={!!errors.cupoMaximoEquipos}>
-              El cupo máximo debe ser un número entero de al menos 2.
-            </HelperText>
-          </View>
+          <AppTextField
+            testID="torneo-form-cupo"
+            label="Cupo máximo de equipos"
+            value={field.value}
+            onChangeText={field.onChange}
+            keyboardType="number-pad"
+            error={!!errors.cupoMaximoEquipos}
+            helperText={errors.cupoMaximoEquipos ? 'El cupo máximo debe ser un número entero de al menos 2.' : undefined}
+          />
         )}
       />
 
@@ -237,9 +227,16 @@ export function TournamentFormScreen() {
         </Text>
       ) : null}
 
-      <Button testID="torneo-form-guardar" mode="contained" onPress={onSubmit} loading={mutacion.isPending} disabled={mutacion.isPending} style={styles.boton}>
+      <AppButton
+        variant="primary"
+        testID="torneo-form-guardar"
+        onPress={onSubmit}
+        loading={mutacion.isPending}
+        disabled={mutacion.isPending}
+        style={styles.boton}
+      >
         Guardar
-      </Button>
+      </AppButton>
     </ScrollView>
   );
 }
@@ -258,12 +255,6 @@ const styles = StyleSheet.create({
   container: {
     padding: spacing.lg,
     gap: spacing.sm,
-  },
-  centro: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
   },
   titulo: {
     marginBottom: spacing.md,

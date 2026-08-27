@@ -1,10 +1,14 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
-import { Button, SegmentedButtons, Text } from 'react-native-paper';
+import { FlatList, StyleSheet, View } from 'react-native';
+import { SegmentedButtons } from 'react-native-paper';
 
-import { CIUDADES_DISPONIBLES } from '../courts/catalog';
+import { CIUDADES_DISPONIBLES } from '../shared/catalog';
+import { AppButton } from '../shared/components/Button';
+import { EmptyState } from '../shared/components/EmptyState';
+import { ErrorState } from '../shared/components/ErrorState';
+import { LoadingState } from '../shared/components/LoadingState';
 import { spacing } from '../shared/theme/theme';
 import { useMySubscription } from '../subscriptions/hooks/useMySubscription';
 import { useTeamsSearch } from './hooks/useTeamsSearch';
@@ -24,13 +28,18 @@ export function TeamsSearchScreen() {
   return (
     <View style={styles.container}>
       {suscripcion.data?.tienePremium ? (
-        <Button testID="equipos-crear" mode="contained" onPress={() => navigation.navigate('TeamForm', {})} style={styles.botonCrear}>
+        <AppButton
+          variant="primary"
+          testID="equipos-crear"
+          onPress={() => navigation.navigate('TeamForm', {})}
+          style={styles.botonCrear}
+        >
           Crear equipo
-        </Button>
+        </AppButton>
       ) : null}
-      <Button mode="text" onPress={() => navigation.navigate('MyTeams')} style={styles.botonCrear}>
+      <AppButton variant="ghost" onPress={() => navigation.navigate('MyTeams')} style={styles.botonCrear}>
         Mis equipos
-      </Button>
+      </AppButton>
 
       <SegmentedButtons
         value={ciudad ?? 'TODAS'}
@@ -43,36 +52,35 @@ export function TeamsSearchScreen() {
       />
 
       {busqueda.isLoading ? (
-        <View style={styles.centro} testID="equipos-cargando">
-          <ActivityIndicator size="large" />
-        </View>
+        <LoadingState testID="equipos-cargando" />
       ) : busqueda.isError ? (
-        <View style={styles.centro}>
-          <Text variant="bodyMedium" style={styles.mensaje}>
-            No se pudo conectar con el servidor.
-          </Text>
-          <Button mode="contained" onPress={() => busqueda.refetch()}>
-            Reintentar
-          </Button>
-        </View>
+        <ErrorState onRetry={() => busqueda.refetch()} />
       ) : equipos.length === 0 ? (
-        <View style={styles.centro} testID="equipos-vacio">
-          <Text variant="bodyMedium">No hay equipos disponibles con ese filtro.</Text>
-        </View>
+        <EmptyState testID="equipos-vacio" message="No hay equipos disponibles con ese filtro." />
       ) : (
         <FlatList
           data={equipos}
           keyExtractor={(equipo) => equipo.id}
           renderItem={({ item }: { item: Team }) => (
-            <Button testID={`equipo-item-${item.id}`} mode="outlined" onPress={() => navigation.navigate('TeamDetail', { teamId: item.id })} style={styles.item}>
+            <AppButton
+              variant="outline"
+              testID={`equipo-item-${item.id}`}
+              onPress={() => navigation.navigate('TeamDetail', { teamId: item.id })}
+              style={styles.item}
+            >
               {`${item.nombre} — ${item.ciudad}`}
-            </Button>
+            </AppButton>
           )}
           ListFooterComponent={
             busqueda.hasNextPage ? (
-              <Button testID="equipos-cargar-mas" mode="outlined" onPress={() => busqueda.fetchNextPage()} loading={busqueda.isFetchingNextPage}>
+              <AppButton
+                variant="outline"
+                testID="equipos-cargar-mas"
+                onPress={() => busqueda.fetchNextPage()}
+                loading={busqueda.isFetchingNextPage}
+              >
                 Cargar más
-              </Button>
+              </AppButton>
             ) : null
           }
         />
@@ -92,17 +100,7 @@ const styles = StyleSheet.create({
   filtro: {
     marginBottom: spacing.md,
   },
-  centro: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
-  },
   item: {
     marginBottom: spacing.sm,
-  },
-  mensaje: {
-    marginBottom: spacing.md,
-    textAlign: 'center',
   },
 });

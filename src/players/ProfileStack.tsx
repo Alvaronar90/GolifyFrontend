@@ -1,7 +1,10 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
+import { CourtOwnerApplicationsAdminScreen } from '../courts/CourtOwnerApplicationsAdminScreen';
+import { ChangePasswordScreen } from '../identity/ChangePasswordScreen';
 import { InvitationsInboxScreen } from '../invitations/InvitationsInboxScreen';
 import { NotificationsInboxScreen } from '../notifications/NotificationsInboxScreen';
+import { useAppHeaderOptions } from '../shared/navigation/headerOptions';
 import { MySubscriptionScreen } from '../subscriptions/MySubscriptionScreen';
 import { SubscriptionsAdminScreen } from '../subscriptions/SubscriptionsAdminScreen';
 import { MyProfileScreen } from './MyProfileScreen';
@@ -14,6 +17,8 @@ export type ProfileStackParamList = {
   MySubscription: undefined;
   SubscriptionsAdmin: undefined;
   Notifications: undefined;
+  ChangePassword: undefined;
+  CourtOwnerApplicationsAdmin: undefined;
 };
 
 const Stack = createNativeStackNavigator<ProfileStackParamList>();
@@ -23,14 +28,21 @@ const Stack = createNativeStackNavigator<ProfileStackParamList>();
  * tengan listados reales de jugadores. `Notifications` se navega en cross-tab desde el ícono de
  * campana del header de `MainTabs`, no solo desde dentro de este stack. */
 export function ProfileStack() {
+  const headerOptions = useAppHeaderOptions();
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={{ ...headerOptions, headerShown: false }}>
       <Stack.Screen name="MyProfile" component={MyProfileScreen} />
       <Stack.Screen name="PlayerProfile" component={PlayerProfileScreen} options={{ headerShown: true, title: 'Perfil' }} />
       <Stack.Screen name="InvitationsInbox" component={InvitationsInboxScreen} options={{ headerShown: true, title: 'Mis invitaciones' }} />
       <Stack.Screen name="MySubscription" component={MySubscriptionScreen} options={{ headerShown: true, title: 'Mi plan' }} />
       <Stack.Screen name="SubscriptionsAdmin" component={SubscriptionsAdminScreen} options={{ headerShown: true, title: 'Suscripciones' }} />
       <Stack.Screen name="Notifications" component={NotificationsInboxScreen} options={{ headerShown: true, title: 'Notificaciones' }} />
+      <Stack.Screen name="ChangePassword" component={ChangePasswordScreen} options={{ headerShown: true, title: 'Cambiar contraseña' }} />
+      <Stack.Screen
+        name="CourtOwnerApplicationsAdmin"
+        component={CourtOwnerApplicationsAdminScreen}
+        options={{ headerShown: true, title: 'Solicitudes de dueño' }}
+      />
     </Stack.Navigator>
   );
 }

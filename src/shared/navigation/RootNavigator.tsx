@@ -1,14 +1,32 @@
 import { NavigationContainer } from '@react-navigation/native';
+import * as Linking from 'expo-linking';
 import { useEffect } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { Button, Text } from 'react-native-paper';
 
 import { useMe } from '../../identity/hooks/useMe';
 import { AuthStack } from '../../identity/AuthStack';
 import { setOnAuthExpired } from '../api/httpClient';
+import { ErrorState } from '../components/ErrorState';
+import { LoadingState } from '../components/LoadingState';
 import { useSessionStore } from '../session/sessionStore';
-import { spacing } from '../theme/theme';
 import { MainTabs } from './MainTabs';
+
+/**
+ * D2 de design.md (add-password-recovery-and-welcome-email): `Linking.createURL('/')` resuelve al
+ * scheme correcto tanto en Expo Go (`exp://...`) como en un build standalone (`golify://...`), sin
+ * lógica condicional por entorno. Solo mapea rutas de AuthStack — el deep link de recuperación de
+ * contraseña únicamente tiene sentido sin sesión activa.
+ */
+const linking = {
+  prefixes: [Linking.createURL('/')],
+  config: {
+    screens: {
+      Login: 'login',
+      Registro: 'registro',
+      ForgotPassword: 'forgot-password',
+      ResetPassword: 'reset-password',
+    },
+  },
+};
 
 /**
  * Decide entre el stack de auth y el shell principal según haya sesión (design.md D3 de
@@ -40,41 +58,15 @@ export function RootNavigator() {
   }, [meQuery.data, actualizarPerfil]);
 
   if (!hidratada || (sesion && meQuery.isLoading)) {
-    return (
-      <View style={styles.centro}>
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <LoadingState />;
   }
 
   // Sesión presente pero /me falló sin ser un 401 que ya haya limpiado la sesión (p. ej. error de
   // red al abrir la app) — no se descarta la sesión, se ofrece reintentar (spec "Error de red al
   // hidratar").
   if (sesion && meQuery.isError) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium" style={styles.mensajeError}>
-          No se pudo conectar con el servidor.
-        </Text>
-        <Button mode="contained" onPress={() => meQuery.refetch()}>
-          Reintentar
-        </Button>
-      </View>
-    );
+    return <ErrorState onRetry={() => meQuery.refetch()} />;
   }
 
-  return <NavigationContainer>{sesion ? <MainTabs /> : <AuthStack />}</NavigationContainer>;
+  return <NavigationContainer linking={linking}>{sesion ? <MainTabs /> : <AuthStack />}</NavigationContainer>;
 }
-
-const styles = StyleSheet.create({
-  centro: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
-  },
-  mensajeError: {
-    marginBottom: spacing.md,
-    textAlign: 'center',
-  },
-});

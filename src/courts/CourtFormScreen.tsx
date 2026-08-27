@@ -1,13 +1,17 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useEffect, useRef } from 'react';
-import { Controller, useForm } from 'react-hook-form';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, HelperText, SegmentedButtons, Text, TextInput } from 'react-native-paper';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import { ScrollView, StyleSheet } from 'react-native';
+import { HelperText, Text } from 'react-native-paper';
 
 import { ApiError } from '../shared/api/httpClient';
+import { AppButton } from '../shared/components/Button';
+import { AppTextField } from '../shared/components/Input';
+import { EmptyState } from '../shared/components/EmptyState';
+import { LoadingState } from '../shared/components/LoadingState';
+import { UbicacionSelect, type UbicacionValue } from '../locations/components/UbicacionSelect';
 import { spacing } from '../shared/theme/theme';
-import { CIUDADES_DISPONIBLES } from './catalog';
 import { useCourt } from './hooks/useCourt';
 import { useRegisterCourt } from './hooks/useRegisterCourt';
 import { useUpdateCourt } from './hooks/useUpdateCourt';
@@ -17,11 +21,13 @@ interface FormValues {
   nombre: string;
   descripcion: string;
   direccion: string;
-  ciudad: string;
+  departamentoId: number | null;
+  municipioId: number | null;
 }
 
 /** Formulario compartido registrar/editar (D2 de design.md): `canchaId` ausente = registrar,
- * presente = editar — mismas validaciones y mismo catálogo de ciudad/departamento (D4). */
+ * presente = editar — mismas validaciones y mismo selector de ubicación estructurada
+ * (`UbicacionSelect`, integrado con `useWatch`+`setValue`, mismo patrón que `RegistroScreen`). */
 export function CourtFormScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<CourtsStackParamList, 'CourtForm'>>();
   const { params } = useRoute<RouteProp<CourtsStackParamList, 'CourtForm'>>();
@@ -36,10 +42,14 @@ export function CourtFormScreen() {
     control,
     handleSubmit,
     reset,
+    setValue,
     formState: { errors },
   } = useForm<FormValues>({
-    defaultValues: { nombre: '', descripcion: '', direccion: '', ciudad: CIUDADES_DISPONIBLES[0].ciudad },
+    defaultValues: { nombre: '', descripcion: '', direccion: '', departamentoId: null, municipioId: null },
   });
+
+  const departamentoId = useWatch({ control, name: 'departamentoId' });
+  const municipioId = useWatch({ control, name: 'municipioId' });
 
   useEffect(() => {
     if (canchaId && canchaExistente.data?.cancha && !perfilYaCargado.current) {
@@ -48,39 +58,34 @@ export function CourtFormScreen() {
         nombre: cancha.nombre,
         descripcion: cancha.descripcion ?? '',
         direccion: cancha.direccion,
-        ciudad: cancha.ciudad,
+        departamentoId: cancha.departamentoId,
+        municipioId: cancha.municipioId,
       });
       perfilYaCargado.current = true;
     }
   }, [canchaId, canchaExistente.data, reset]);
 
   if (canchaId && canchaExistente.isLoading) {
-    return (
-      <View style={styles.centro} testID="cancha-form-cargando">
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <LoadingState testID="cancha-form-cargando" />;
   }
 
   if (canchaId && !canchaExistente.data?.disponible) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium">Esta cancha ya no existe.</Text>
-      </View>
-    );
+    return <EmptyState message="Esta cancha ya no existe." />;
   }
 
   const mutacion = canchaId ? editar : registrar;
 
   const onSubmit = handleSubmit(async (valores) => {
-    const opcion = CIUDADES_DISPONIBLES.find((c) => c.ciudad === valores.ciudad) ?? CIUDADES_DISPONIBLES[0];
+    if (valores.departamentoId == null || valores.municipioId == null) {
+      return;
+    }
     try {
       await mutacion.mutateAsync({
         nombre: valores.nombre,
         descripcion: valores.descripcion || undefined,
         direccion: valores.direccion,
-        ciudad: opcion.ciudad,
-        departamento: opcion.departamento,
+        departamentoId: valores.departamentoId,
+        municipioId: valores.municipioId,
       });
       navigation.goBack();
     } catch {
@@ -99,18 +104,14 @@ export function CourtFormScreen() {
         name="nombre"
         rules={{ required: true }}
         render={({ field }) => (
-          <View style={styles.campo}>
-            <TextInput
-              testID="cancha-form-nombre"
-              label="Nombre"
-              value={field.value}
-              onChangeText={field.onChange}
-              error={!!errors.nombre}
-            />
-            <HelperText type="error" visible={!!errors.nombre}>
-              El nombre es obligatorio.
-            </HelperText>
-          </View>
+          <AppTextField
+            testID="cancha-form-nombre"
+            label="Nombre"
+            value={field.value}
+            onChangeText={field.onChange}
+            error={!!errors.nombre}
+            helperText={errors.nombre ? 'El nombre es obligatorio.' : undefined}
+          />
         )}
       />
 
@@ -118,9 +119,13 @@ export function CourtFormScreen() {
         control={control}
         name="descripcion"
         render={({ field }) => (
-          <View style={styles.campo}>
-            <TextInput testID="cancha-form-descripcion" label="Descripción" value={field.value} onChangeText={field.onChange} multiline />
-          </View>
+          <AppTextField
+            testID="cancha-form-descripcion"
+            label="Descripción"
+            value={field.value}
+            onChangeText={field.onChange}
+            multiline
+          />
         )}
       />
 
@@ -129,34 +134,31 @@ export function CourtFormScreen() {
         name="direccion"
         rules={{ required: true }}
         render={({ field }) => (
-          <View style={styles.campo}>
-            <TextInput
-              testID="cancha-form-direccion"
-              label="Dirección"
-              value={field.value}
-              onChangeText={field.onChange}
-              error={!!errors.direccion}
-            />
-            <HelperText type="error" visible={!!errors.direccion}>
-              La dirección es obligatoria.
-            </HelperText>
-          </View>
+          <AppTextField
+            testID="cancha-form-direccion"
+            label="Dirección"
+            value={field.value}
+            onChangeText={field.onChange}
+            error={!!errors.direccion}
+            helperText={errors.direccion ? 'La dirección es obligatoria.' : undefined}
+          />
         )}
       />
 
-      <Controller
-        control={control}
-        name="ciudad"
-        render={({ field }) => (
-          <View style={styles.campo}>
-            <SegmentedButtons
-              value={field.value}
-              onValueChange={field.onChange}
-              buttons={CIUDADES_DISPONIBLES.map((opcion) => ({ value: opcion.ciudad, label: opcion.ciudad }))}
-            />
-          </View>
-        )}
+      <Controller control={control} name="departamentoId" rules={{ required: true }} render={() => <></>} />
+      <Controller control={control} name="municipioId" rules={{ required: true }} render={() => <></>} />
+      <UbicacionSelect
+        value={{ departamentoId, municipioId }}
+        onChange={(valor: UbicacionValue) => {
+          setValue('departamentoId', valor.departamentoId, { shouldValidate: true });
+          setValue('municipioId', valor.municipioId, { shouldValidate: true });
+        }}
       />
+      {errors.departamentoId || errors.municipioId ? (
+        <HelperText type="error" visible testID="cancha-form-ubicacion-error">
+          Seleccioná departamento y municipio.
+        </HelperText>
+      ) : null}
 
       {mutacion.isError ? (
         <Text variant="bodyMedium" style={styles.mensajeError}>
@@ -164,16 +166,16 @@ export function CourtFormScreen() {
         </Text>
       ) : null}
 
-      <Button
+      <AppButton
+        variant="primary"
         testID="cancha-form-guardar"
-        mode="contained"
         onPress={onSubmit}
         loading={mutacion.isPending}
         disabled={mutacion.isPending}
         style={styles.boton}
       >
         Guardar
-      </Button>
+      </AppButton>
     </ScrollView>
   );
 }
@@ -193,17 +195,8 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.sm,
   },
-  centro: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
-  },
   titulo: {
     marginBottom: spacing.md,
-  },
-  campo: {
-    marginBottom: spacing.xs,
   },
   mensajeError: {
     marginBottom: spacing.sm,

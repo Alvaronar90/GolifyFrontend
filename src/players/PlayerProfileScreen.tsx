@@ -1,8 +1,12 @@
 import { RouteProp, useRoute } from '@react-navigation/native';
 import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { Avatar, Button, Text } from 'react-native-paper';
+import { Avatar, Text } from 'react-native-paper';
 
 import { useAttendanceRating } from '../attendance/hooks/useAttendanceRating';
+import { AppButton } from '../shared/components/Button';
+import { EmptyState } from '../shared/components/EmptyState';
+import { ErrorState } from '../shared/components/ErrorState';
+import { LoadingState } from '../shared/components/LoadingState';
 import { spacing } from '../shared/theme/theme';
 import { usePlayerById } from './hooks/usePlayerById';
 import type { ProfileStackParamList } from './ProfileStack';
@@ -13,6 +17,18 @@ const ETIQUETA_NIVEL: Record<string, string> = {
   AVANZADO: 'Avanzado',
 };
 
+const ETIQUETA_GENERO_BASE: Record<string, string> = {
+  MASCULINO: 'Masculino',
+  FEMENINO: 'Femenino',
+};
+
+function generoDeJuegoTexto(generoBase: string | null, juegaMixto: boolean): string | null {
+  const partes = [generoBase ? ETIQUETA_GENERO_BASE[generoBase] : null, juegaMixto ? 'Mixto' : null].filter(
+    (parte): parte is string => !!parte,
+  );
+  return partes.length ? partes.join(' + ') : null;
+}
+
 /** Perfil de solo lectura de otro jugador (players) — destino reutilizable desde módulos futuros
  * (equipos, encuentros, invitaciones) una vez tengan listados reales de jugadores. */
 export function PlayerProfileScreen() {
@@ -21,32 +37,15 @@ export function PlayerProfileScreen() {
   const asistenciaQuery = useAttendanceRating(params.usuarioId);
 
   if (perfilQuery.isLoading) {
-    return (
-      <View style={styles.centro} testID="jugador-cargando">
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <LoadingState testID="jugador-cargando" />;
   }
 
   if (perfilQuery.isError) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium" style={styles.mensaje}>
-          No se pudo conectar con el servidor.
-        </Text>
-        <Button mode="contained" onPress={() => perfilQuery.refetch()}>
-          Reintentar
-        </Button>
-      </View>
-    );
+    return <ErrorState onRetry={() => perfilQuery.refetch()} />;
   }
 
   if (!perfilQuery.data?.encontrado || !perfilQuery.data.perfil) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium">Jugador no encontrado.</Text>
-      </View>
-    );
+    return <EmptyState message="Jugador no encontrado." />;
   }
 
   const perfil = perfilQuery.data.perfil;
@@ -61,8 +60,11 @@ export function PlayerProfileScreen() {
       <Text variant="headlineSmall" style={styles.nombre}>
         {perfil.nombre ?? 'Jugador sin perfil completado'}
       </Text>
-      {perfil.ciudad || perfil.departamento ? (
-        <Text variant="bodyMedium">{[perfil.ciudad, perfil.departamento].filter(Boolean).join(', ')}</Text>
+      {perfil.municipioNombre || perfil.departamentoNombre ? (
+        <Text variant="bodyMedium">{[perfil.municipioNombre, perfil.departamentoNombre].filter(Boolean).join(', ')}</Text>
+      ) : null}
+      {generoDeJuegoTexto(perfil.generoBase, perfil.juegaMixto) ? (
+        <Text variant="bodyMedium">{generoDeJuegoTexto(perfil.generoBase, perfil.juegaMixto)}</Text>
       ) : null}
       {perfil.nivelPreferido ? <Text variant="bodyMedium">{ETIQUETA_NIVEL[perfil.nivelPreferido]}</Text> : null}
       <Text variant="bodyMedium">Edad: {perfil.edad} años</Text>
@@ -76,9 +78,9 @@ export function PlayerProfileScreen() {
             <Text variant="bodySmall" testID="asistencia-jugador-error">
               No se pudo cargar la asistencia.
             </Text>
-            <Button mode="text" onPress={() => asistenciaQuery.refetch()}>
+            <AppButton variant="ghost" onPress={() => asistenciaQuery.refetch()}>
               Reintentar
-            </Button>
+            </AppButton>
           </View>
         ) : asistenciaQuery.data ? (
           <View testID="asistencia-jugador">
@@ -115,9 +117,5 @@ const styles = StyleSheet.create({
     marginTop: spacing.md,
     alignItems: 'center',
     gap: spacing.xs,
-  },
-  mensaje: {
-    marginBottom: spacing.md,
-    textAlign: 'center',
   },
 });

@@ -1,10 +1,12 @@
 import { fireEvent, waitFor } from '@testing-library/react-native';
 
 import { renderWithProviders } from '../shared/testUtils/renderWithProviders';
+import * as locationsApi from '../locations/api/locationsApi';
 import * as courtsApi from './api/courtsApi';
 import { CourtFormScreen } from './CourtFormScreen';
 
 jest.mock('./api/courtsApi');
+jest.mock('../locations/api/locationsApi');
 
 const mockUseRoute = jest.fn();
 jest.mock('@react-navigation/native', () => ({
@@ -16,14 +18,21 @@ jest.mock('@react-navigation/native', () => ({
 const registrarCanchaMock = courtsApi.registrarCancha as jest.Mock;
 const editarCanchaMock = courtsApi.editarCancha as jest.Mock;
 const obtenerCanchaMock = courtsApi.obtenerCancha as jest.Mock;
+const obtenerDepartamentosMock = locationsApi.obtenerDepartamentos as jest.Mock;
+const obtenerMunicipiosMock = locationsApi.obtenerMunicipios as jest.Mock;
+
+const DEPARTAMENTOS = [{ id: 81, codigo: '52', descripcion: 'Nariño' }];
+const MUNICIPIOS_NARINO = [{ id: 2874, codigo: '52001', descripcion: 'Pasto' }];
 
 const CANCHA_EXISTENTE = {
   id: 'c1',
   nombre: 'Cancha El Bosque',
   descripcion: null,
   direccion: 'Calle 1',
-  ciudad: 'Pasto',
-  departamento: 'Nariño',
+  departamentoId: 81,
+  departamentoNombre: 'Nariño',
+  municipioId: 2874,
+  municipioNombre: 'Pasto',
   estado: 'ACTIVA',
   creadoEn: '2026-01-01T00:00:00Z',
   duenoUsuarioId: 'u1',
@@ -31,19 +40,31 @@ const CANCHA_EXISTENTE = {
   duenoFotoUrl: null,
 };
 
+async function seleccionarUbicacion(getByTestId: (id: string) => any, getByText: (text: string) => any) {
+  await fireEvent.press(getByTestId('ubicacion-departamento-icono'));
+  await waitFor(() => expect(getByText('Nariño')).toBeTruthy());
+  await fireEvent.press(getByText('Nariño'));
+  await fireEvent.press(getByTestId('ubicacion-municipio-icono'));
+  await waitFor(() => expect(getByText('Pasto')).toBeTruthy());
+  await fireEvent.press(getByText('Pasto'));
+}
+
 describe('CourtFormScreen', () => {
   beforeEach(() => {
     jest.resetAllMocks();
+    obtenerDepartamentosMock.mockResolvedValue(DEPARTAMENTOS);
+    obtenerMunicipiosMock.mockResolvedValue(MUNICIPIOS_NARINO);
   });
 
   it('registro exitoso llama a POST /courts con los datos ingresados', async () => {
     mockUseRoute.mockReturnValue({ params: {} });
     registrarCanchaMock.mockResolvedValue(CANCHA_EXISTENTE);
 
-    const { getByTestId } = await renderWithProviders(<CourtFormScreen />);
+    const { getByTestId, getByText } = await renderWithProviders(<CourtFormScreen />);
 
     await fireEvent.changeText(getByTestId('cancha-form-nombre'), 'Cancha Nueva');
     await fireEvent.changeText(getByTestId('cancha-form-direccion'), 'Calle 2');
+    await seleccionarUbicacion(getByTestId, getByText);
     await fireEvent.press(getByTestId('cancha-form-guardar'));
 
     await waitFor(() => {
@@ -51,13 +72,13 @@ describe('CourtFormScreen', () => {
         nombre: 'Cancha Nueva',
         descripcion: undefined,
         direccion: 'Calle 2',
-        ciudad: 'Pasto',
-        departamento: 'Nariño',
+        departamentoId: 81,
+        municipioId: 2874,
       });
     });
   });
 
-  it('intentar guardar sin nombre ni dirección no llama al backend', async () => {
+  it('intentar guardar sin nombre, dirección ni ubicación no llama al backend', async () => {
     mockUseRoute.mockReturnValue({ params: {} });
 
     const { getByTestId, getByText } = await renderWithProviders(<CourtFormScreen />);
@@ -67,6 +88,7 @@ describe('CourtFormScreen', () => {
     await waitFor(() => {
       expect(getByText('El nombre es obligatorio.')).toBeTruthy();
       expect(getByText('La dirección es obligatoria.')).toBeTruthy();
+      expect(getByText('Seleccioná departamento y municipio.')).toBeTruthy();
     });
     expect(registrarCanchaMock).not.toHaveBeenCalled();
   });
@@ -80,6 +102,7 @@ describe('CourtFormScreen', () => {
     await waitFor(() => {
       expect(getByTestId('cancha-form-nombre').props.value).toBe('Cancha El Bosque');
       expect(getByTestId('cancha-form-direccion').props.value).toBe('Calle 1');
+      expect(getByTestId('ubicacion-municipio').props.value).toBe('Pasto');
     });
   });
 
@@ -99,8 +122,8 @@ describe('CourtFormScreen', () => {
         nombre: 'Cancha El Bosque',
         descripcion: undefined,
         direccion: 'Calle 2',
-        ciudad: 'Pasto',
-        departamento: 'Nariño',
+        departamentoId: 81,
+        municipioId: 2874,
       });
     });
   });
@@ -113,6 +136,7 @@ describe('CourtFormScreen', () => {
 
     await fireEvent.changeText(getByTestId('cancha-form-nombre'), 'Cancha Nueva');
     await fireEvent.changeText(getByTestId('cancha-form-direccion'), 'Calle 2');
+    await seleccionarUbicacion(getByTestId, getByText);
     await fireEvent.press(getByTestId('cancha-form-guardar'));
 
     await waitFor(() => {

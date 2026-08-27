@@ -1,8 +1,13 @@
 import { NavigationProp, ParamListBase, useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
-import { Button, Card, SegmentedButtons, Text } from 'react-native-paper';
+import { FlatList, StyleSheet, View } from 'react-native';
+import { SegmentedButtons, Text, useTheme } from 'react-native-paper';
 
+import { AppButton } from '../shared/components/Button';
+import { AppCard } from '../shared/components/Card';
+import { EmptyState } from '../shared/components/EmptyState';
+import { ErrorState } from '../shared/components/ErrorState';
+import { LoadingState } from '../shared/components/LoadingState';
 import { spacing } from '../shared/theme/theme';
 import { useMarkAsRead } from './hooks/useMarkAsRead';
 import { useNotificationsInbox } from './hooks/useNotificationsInbox';
@@ -15,6 +20,7 @@ type Filtro = 'TODAS' | 'NO_LEIDAS';
  * objetivo según el tipo (D1 de design.md) — mismo patrón cross-tab que InvitationsInboxScreen. */
 export function NotificationsInboxScreen() {
   const navigation = useNavigation<NavigationProp<ParamListBase>>();
+  const theme = useTheme();
   const [filtro, setFiltro] = useState<Filtro>('TODAS');
 
   const bandeja = useNotificationsInbox(filtro === 'NO_LEIDAS' ? false : undefined);
@@ -45,29 +51,22 @@ export function NotificationsInboxScreen() {
       />
 
       {bandeja.isLoading ? (
-        <View style={styles.centro} testID="notificaciones-cargando">
-          <ActivityIndicator size="large" />
-        </View>
+        <LoadingState testID="notificaciones-cargando" />
       ) : bandeja.isError ? (
-        <View style={styles.centro}>
-          <Text variant="bodyMedium" style={styles.mensaje}>
-            No se pudo conectar con el servidor.
-          </Text>
-          <Button mode="contained" onPress={() => bandeja.refetch()}>
-            Reintentar
-          </Button>
-        </View>
+        <ErrorState onRetry={() => bandeja.refetch()} />
       ) : notificaciones.length === 0 ? (
-        <View style={styles.centro} testID="notificaciones-vacio">
-          <Text variant="bodyMedium">No tenés notificaciones.</Text>
-        </View>
+        <EmptyState testID="notificaciones-vacio" message="No tenés notificaciones." />
       ) : (
         <FlatList
           data={notificaciones}
           keyExtractor={(notificacion) => notificacion.id}
           renderItem={({ item }: { item: Notification }) => (
-            <Card testID={`notificacion-${item.id}`} style={[styles.tarjeta, !item.leida && styles.tarjetaNoLeida]} onPress={() => abrirNotificacion(item)}>
-              <Card.Content>
+            <AppCard
+              testID={`notificacion-${item.id}`}
+              style={[styles.tarjeta, !item.leida && { borderLeftWidth: 4, borderLeftColor: theme.colors.secondary }]}
+              onPress={() => abrirNotificacion(item)}
+            >
+              <AppCard.Content>
                 <Text variant="bodyMedium">{item.mensaje}</Text>
                 <Text variant="bodySmall" testID={`notificacion-${item.id}-fecha`}>
                   {new Date(item.creadoEn).toLocaleString()}
@@ -77,14 +76,19 @@ export function NotificationsInboxScreen() {
                     No leída
                   </Text>
                 ) : null}
-              </Card.Content>
-            </Card>
+              </AppCard.Content>
+            </AppCard>
           )}
           ListFooterComponent={
             bandeja.hasNextPage ? (
-              <Button testID="notificaciones-cargar-mas" mode="outlined" onPress={() => bandeja.fetchNextPage()} loading={bandeja.isFetchingNextPage}>
+              <AppButton
+                variant="outline"
+                testID="notificaciones-cargar-mas"
+                onPress={() => bandeja.fetchNextPage()}
+                loading={bandeja.isFetchingNextPage}
+              >
                 Cargar más
-              </Button>
+              </AppButton>
             ) : null
           }
         />
@@ -101,21 +105,7 @@ const styles = StyleSheet.create({
   filtro: {
     marginBottom: spacing.md,
   },
-  centro: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
-  },
   tarjeta: {
     marginBottom: spacing.sm,
-  },
-  tarjetaNoLeida: {
-    borderLeftWidth: 4,
-    borderLeftColor: '#6750A4',
-  },
-  mensaje: {
-    marginBottom: spacing.md,
-    textAlign: 'center',
   },
 });

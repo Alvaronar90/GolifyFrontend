@@ -2,11 +2,15 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useEffect, useRef } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, HelperText, SegmentedButtons, Text, TextInput } from 'react-native-paper';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { SegmentedButtons, Text } from 'react-native-paper';
 
-import { CIUDADES_DISPONIBLES } from '../courts/catalog';
+import { CIUDADES_DISPONIBLES } from '../shared/catalog';
 import { ApiError } from '../shared/api/httpClient';
+import { AppButton } from '../shared/components/Button';
+import { AppTextField } from '../shared/components/Input';
+import { EmptyState } from '../shared/components/EmptyState';
+import { LoadingState } from '../shared/components/LoadingState';
 import { spacing } from '../shared/theme/theme';
 import { useCreateTeam } from './hooks/useCreateTeam';
 import { useTeam } from './hooks/useTeam';
@@ -51,19 +55,11 @@ export function TeamFormScreen() {
   }, [teamId, equipoExistente.data, reset]);
 
   if (teamId && equipoExistente.isLoading) {
-    return (
-      <View style={styles.centro} testID="equipo-form-cargando">
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <LoadingState testID="equipo-form-cargando" />;
   }
 
   if (teamId && !equipoExistente.data?.disponible) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium">Este equipo ya no existe.</Text>
-      </View>
-    );
+    return <EmptyState message="Este equipo ya no existe." />;
   }
 
   const mutacion = teamId ? editar : crear;
@@ -98,12 +94,14 @@ export function TeamFormScreen() {
         name="nombre"
         rules={{ required: true }}
         render={({ field }) => (
-          <View style={styles.campo}>
-            <TextInput testID="equipo-form-nombre" label="Nombre" value={field.value} onChangeText={field.onChange} error={!!errors.nombre} />
-            <HelperText type="error" visible={!!errors.nombre}>
-              El nombre es obligatorio.
-            </HelperText>
-          </View>
+          <AppTextField
+            testID="equipo-form-nombre"
+            label="Nombre"
+            value={field.value}
+            onChangeText={field.onChange}
+            error={!!errors.nombre}
+            helperText={errors.nombre ? 'El nombre es obligatorio.' : undefined}
+          />
         )}
       />
 
@@ -111,9 +109,13 @@ export function TeamFormScreen() {
         control={control}
         name="descripcion"
         render={({ field }) => (
-          <View style={styles.campo}>
-            <TextInput testID="equipo-form-descripcion" label="Descripción" value={field.value} onChangeText={field.onChange} multiline />
-          </View>
+          <AppTextField
+            testID="equipo-form-descripcion"
+            label="Descripción"
+            value={field.value}
+            onChangeText={field.onChange}
+            multiline
+          />
         )}
       />
 
@@ -133,9 +135,16 @@ export function TeamFormScreen() {
         </Text>
       ) : null}
 
-      <Button testID="equipo-form-guardar" mode="contained" onPress={onSubmit} loading={mutacion.isPending} disabled={mutacion.isPending} style={styles.boton}>
+      <AppButton
+        variant="primary"
+        testID="equipo-form-guardar"
+        onPress={onSubmit}
+        loading={mutacion.isPending}
+        disabled={mutacion.isPending}
+        style={styles.boton}
+      >
         Guardar
-      </Button>
+      </AppButton>
     </ScrollView>
   );
 }
@@ -154,12 +163,6 @@ const styles = StyleSheet.create({
   container: {
     padding: spacing.lg,
     gap: spacing.sm,
-  },
-  centro: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
   },
   titulo: {
     marginBottom: spacing.md,

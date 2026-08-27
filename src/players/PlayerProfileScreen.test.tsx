@@ -19,8 +19,12 @@ const obtenerCalificacionAsistenciaMock = attendanceApi.obtenerCalificacionAsist
 const PERFIL_AJENO = {
   usuarioId: 'u2',
   nombre: 'Luis',
-  ciudad: 'Cali',
-  departamento: 'Valle del Cauca',
+  generoBase: 'MASCULINO',
+  juegaMixto: false,
+  departamentoId: 4,
+  departamentoNombre: 'Valle del Cauca',
+  municipioId: 40,
+  municipioNombre: 'Cali',
   nivelPreferido: 'AVANZADO',
   fotoUrl: null,
   edad: 25,
@@ -40,11 +44,22 @@ describe('PlayerProfileScreen', () => {
     await waitFor(() => {
       expect(getByText('Luis')).toBeTruthy();
       expect(getByText('Cali, Valle del Cauca')).toBeTruthy();
+      expect(getByText('Masculino')).toBeTruthy();
     });
   });
 
   it('muestra el estado vacío cuando el jugador nunca completó su perfil', async () => {
-    obtenerPerfilMock.mockResolvedValue({ ...PERFIL_AJENO, nombre: null, ciudad: null, departamento: null, nivelPreferido: null });
+    obtenerPerfilMock.mockResolvedValue({
+      ...PERFIL_AJENO,
+      nombre: null,
+      generoBase: null,
+      juegaMixto: false,
+      departamentoId: null,
+      departamentoNombre: null,
+      municipioId: null,
+      municipioNombre: null,
+      nivelPreferido: null,
+    });
 
     const { getByText } = await renderWithProviders(<PlayerProfileScreen />);
 

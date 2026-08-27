@@ -1,10 +1,17 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
-import { Button, Card, Text } from 'react-native-paper';
+import { FlatList, StyleSheet, View } from 'react-native';
+import { Text } from 'react-native-paper';
 
+import { ApiError } from '../shared/api/httpClient';
+import { AppButton } from '../shared/components/Button';
+import { AppCard } from '../shared/components/Card';
+import { ErrorState } from '../shared/components/ErrorState';
+import { LoadingState } from '../shared/components/LoadingState';
 import { spacing } from '../shared/theme/theme';
 import { useMyCourts } from './hooks/useMyCourts';
+import { useOwnerApplication } from './hooks/useOwnerApplication';
+import { useSubmitOwnerApplication } from './hooks/useSubmitOwnerApplication';
 import { useUpdateCourtStatus } from './hooks/useUpdateCourtStatus';
 import type { Court } from './api/types';
 import type { CourtsStackParamList } from './CourtsStack';
@@ -21,55 +28,42 @@ function CourtListItem({ court, onEditar, onMediosDePago, onComprobantes }: Cour
   const proximoEstado = court.estado === 'ACTIVA' ? 'INACTIVA' : 'ACTIVA';
 
   return (
-    <Card testID={`cancha-mia-${court.id}`} style={styles.tarjeta}>
-      <Card.Title title={court.nombre} subtitle={court.estado === 'ACTIVA' ? 'Activa' : 'Inactiva'} />
-      <Card.Actions>
-        <Button testID={`cancha-mia-editar-${court.id}`} onPress={onEditar}>
+    <AppCard testID={`cancha-mia-${court.id}`} style={styles.tarjeta}>
+      <AppCard.Title title={court.nombre} subtitle={court.estado === 'ACTIVA' ? 'Activa' : 'Inactiva'} />
+      <AppCard.Actions>
+        <AppButton variant="ghost" testID={`cancha-mia-editar-${court.id}`} onPress={onEditar}>
           Editar
-        </Button>
-        <Button
+        </AppButton>
+        <AppButton
+          variant="ghost"
           testID={`cancha-mia-toggle-${court.id}`}
           onPress={() => cambiarEstado.mutate(proximoEstado)}
           loading={cambiarEstado.isPending}
           disabled={cambiarEstado.isPending}
         >
           {court.estado === 'ACTIVA' ? 'Desactivar' : 'Activar'}
-        </Button>
-        <Button testID={`cancha-mia-medios-${court.id}`} onPress={onMediosDePago}>
+        </AppButton>
+        <AppButton variant="ghost" testID={`cancha-mia-medios-${court.id}`} onPress={onMediosDePago}>
           Medios de pago
-        </Button>
-        <Button testID={`cancha-mia-comprobantes-${court.id}`} onPress={onComprobantes}>
+        </AppButton>
+        <AppButton variant="ghost" testID={`cancha-mia-comprobantes-${court.id}`} onPress={onComprobantes}>
           Comprobantes
-        </Button>
-      </Card.Actions>
-    </Card>
+        </AppButton>
+      </AppCard.Actions>
+    </AppCard>
   );
 }
 
-/** Panel del dueño — pantalla mostrada por CourtsHomeScreen cuando el rol es DUENO_CANCHA. */
-export function MyCourtsScreen() {
+function PanelDeCanchas() {
   const navigation = useNavigation<NativeStackNavigationProp<CourtsStackParamList>>();
   const misCanchas = useMyCourts();
 
   if (misCanchas.isLoading) {
-    return (
-      <View style={styles.centro} testID="mis-canchas-cargando">
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <LoadingState testID="mis-canchas-cargando" />;
   }
 
   if (misCanchas.isError) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium" style={styles.mensaje}>
-          No se pudo conectar con el servidor.
-        </Text>
-        <Button mode="contained" onPress={() => misCanchas.refetch()}>
-          Reintentar
-        </Button>
-      </View>
-    );
+    return <ErrorState onRetry={() => misCanchas.refetch()} />;
   }
 
   const canchas = misCanchas.data?.items ?? [];
@@ -80,23 +74,23 @@ export function MyCourtsScreen() {
         <Text variant="bodyMedium" style={styles.mensaje}>
           Todavía no registraste ninguna cancha.
         </Text>
-        <Button mode="contained" onPress={() => navigation.navigate('CourtForm', {})}>
+        <AppButton variant="primary" onPress={() => navigation.navigate('CourtForm', {})}>
           Registrar cancha
-        </Button>
+        </AppButton>
       </View>
     );
   }
 
   return (
     <View style={styles.container}>
-      <Button
+      <AppButton
+        variant="primary"
         testID="mis-canchas-registrar"
-        mode="contained"
         onPress={() => navigation.navigate('CourtForm', {})}
         style={styles.botonRegistrar}
       >
         Registrar cancha
-      </Button>
+      </AppButton>
       <FlatList
         data={canchas}
         keyExtractor={(cancha) => cancha.id}
@@ -111,6 +105,82 @@ export function MyCourtsScreen() {
       />
     </View>
   );
+}
+
+interface SolicitudEstadoProps {
+  mensaje: string;
+  testID: string;
+  botonTexto?: string;
+  onBoton?: () => void;
+  botonCargando?: boolean;
+}
+
+function SolicitudEstado({ mensaje, testID, botonTexto, onBoton, botonCargando }: SolicitudEstadoProps) {
+  return (
+    <View style={styles.centro} testID={testID}>
+      <Text variant="bodyMedium" style={styles.mensaje}>
+        {mensaje}
+      </Text>
+      {botonTexto && onBoton ? (
+        <AppButton variant="primary" testID={`${testID}-boton`} onPress={onBoton} loading={botonCargando} disabled={botonCargando}>
+          {botonTexto}
+        </AppButton>
+      ) : null}
+    </View>
+  );
+}
+
+/** Panel del dueño — pantalla mostrada por CourtsHomeScreen cuando el rol es DUENO_CANCHA.
+ * Bifurca por el estado de la solicitud de aprobación (D2 de design.md de
+ * add-court-owner-approval) antes de mostrar el contenido de gestión de canchas. */
+export function MyCourtsScreen() {
+  const solicitud = useOwnerApplication();
+  const enviarSolicitud = useSubmitOwnerApplication();
+
+  if (solicitud.isLoading) {
+    return <LoadingState testID="mis-canchas-cargando" />;
+  }
+
+  const errorNoEsSinSolicitud = solicitud.isError && !(solicitud.error instanceof ApiError && solicitud.error.status === 404);
+  if (errorNoEsSinSolicitud) {
+    return <ErrorState onRetry={() => solicitud.refetch()} />;
+  }
+
+  const sinSolicitud = solicitud.isError;
+  if (sinSolicitud) {
+    return (
+      <SolicitudEstado
+        testID="solicitud-dueno-ausente"
+        mensaje="Para registrar canchas primero necesitás enviar una solicitud y esperar la aprobación de un administrador."
+        botonTexto="Enviar solicitud"
+        onBoton={() => enviarSolicitud.mutate()}
+        botonCargando={enviarSolicitud.isPending}
+      />
+    );
+  }
+
+  if (solicitud.data?.estado === 'PENDIENTE') {
+    return (
+      <SolicitudEstado
+        testID="solicitud-dueno-pendiente"
+        mensaje="Tu solicitud está en revisión. Te avisaremos cuando un administrador la apruebe."
+      />
+    );
+  }
+
+  if (solicitud.data?.estado === 'RECHAZADO') {
+    return (
+      <SolicitudEstado
+        testID="solicitud-dueno-rechazada"
+        mensaje="Tu solicitud fue rechazada. Podés volver a enviarla para que un administrador la revise de nuevo."
+        botonTexto="Reenviar solicitud"
+        onBoton={() => enviarSolicitud.mutate()}
+        botonCargando={enviarSolicitud.isPending}
+      />
+    );
+  }
+
+  return <PanelDeCanchas />;
 }
 
 const styles = StyleSheet.create({

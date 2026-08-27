@@ -1,7 +1,11 @@
 import { NavigationProp, ParamListBase, RouteProp, useNavigation, useRoute } from '@react-navigation/native';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { Avatar, Button, Text } from 'react-native-paper';
+import { StyleSheet, View } from 'react-native';
+import { Avatar, Text } from 'react-native-paper';
 
+import { AppButton } from '../shared/components/Button';
+import { EmptyState } from '../shared/components/EmptyState';
+import { ErrorState } from '../shared/components/ErrorState';
+import { LoadingState } from '../shared/components/LoadingState';
 import { spacing } from '../shared/theme/theme';
 import { useCourt } from './hooks/useCourt';
 import type { CourtsStackParamList } from './CourtsStack';
@@ -16,32 +20,15 @@ export function CourtDetailScreen() {
   const canchaQuery = useCourt(params.canchaId);
 
   if (canchaQuery.isLoading) {
-    return (
-      <View style={styles.centro} testID="cancha-cargando">
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <LoadingState testID="cancha-cargando" />;
   }
 
   if (canchaQuery.isError) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium" style={styles.mensaje}>
-          No se pudo conectar con el servidor.
-        </Text>
-        <Button mode="contained" onPress={() => canchaQuery.refetch()}>
-          Reintentar
-        </Button>
-      </View>
-    );
+    return <ErrorState onRetry={() => canchaQuery.refetch()} />;
   }
 
   if (!canchaQuery.data?.disponible || !canchaQuery.data.cancha) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium">Esta cancha no está disponible.</Text>
-      </View>
-    );
+    return <EmptyState message="Esta cancha no está disponible." />;
   }
 
   const cancha = canchaQuery.data.cancha;
@@ -59,7 +46,7 @@ export function CourtDetailScreen() {
       {cancha.descripcion ? <Text variant="bodyMedium">{cancha.descripcion}</Text> : null}
       <Text variant="bodyMedium">{cancha.direccion}</Text>
       <Text variant="bodyMedium">
-        {cancha.ciudad}, {cancha.departamento}
+        {cancha.municipioNombre}, {cancha.departamentoNombre}
       </Text>
 
       <View style={styles.dueno} testID="cancha-dueno">
@@ -68,24 +55,24 @@ export function CourtDetailScreen() {
         ) : (
           <Avatar.Icon size={48} icon="account" />
         )}
-        <Button mode="text" onPress={verPerfilDueno}>
+        <AppButton variant="ghost" onPress={verPerfilDueno}>
           {cancha.duenoNombre ?? 'Dueño de la cancha'}
-        </Button>
+        </AppButton>
       </View>
 
       {cancha.estado === 'ACTIVA' ? (
-        <Button
+        <AppButton
+          variant="primary"
           testID="cancha-reservar"
-          mode="contained"
           onPress={() => navigation.navigate('BookingCreate', { canchaId: cancha.id })}
           style={styles.boton}
         >
           Reservar
-        </Button>
+        </AppButton>
       ) : null}
-      <Button mode="text" onPress={() => navigation.navigate('MyBookings')} style={styles.boton}>
+      <AppButton variant="ghost" onPress={() => navigation.navigate('MyBookings')} style={styles.boton}>
         Mis reservas
-      </Button>
+      </AppButton>
     </View>
   );
 }
@@ -96,12 +83,6 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.xs,
   },
-  centro: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
-  },
   dueno: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -109,9 +90,5 @@ const styles = StyleSheet.create({
   },
   boton: {
     marginTop: spacing.sm,
-  },
-  mensaje: {
-    marginBottom: spacing.md,
-    textAlign: 'center',
   },
 });

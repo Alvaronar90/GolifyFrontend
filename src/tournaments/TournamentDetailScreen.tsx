@@ -1,10 +1,14 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { NavigationProp, ParamListBase, RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
-import { Avatar, Button, Text } from 'react-native-paper';
+import { FlatList, StyleSheet, View } from 'react-native';
+import { Avatar, Text } from 'react-native-paper';
 
 import { ApiError } from '../shared/api/httpClient';
+import { AppButton } from '../shared/components/Button';
+import { EmptyState } from '../shared/components/EmptyState';
+import { ErrorState } from '../shared/components/ErrorState';
+import { LoadingState } from '../shared/components/LoadingState';
 import { useSessionStore } from '../shared/session/sessionStore';
 import { spacing } from '../shared/theme/theme';
 import { useCancelTournament } from './hooks/useCancelTournament';
@@ -47,32 +51,15 @@ export function TournamentDetailScreen() {
   const [confirmandoInicio, setConfirmandoInicio] = useState(false);
 
   if (torneoQuery.isLoading) {
-    return (
-      <View style={styles.centro} testID="torneo-cargando">
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <LoadingState testID="torneo-cargando" />;
   }
 
   if (torneoQuery.isError) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium" style={styles.mensaje}>
-          No se pudo conectar con el servidor.
-        </Text>
-        <Button mode="contained" onPress={() => torneoQuery.refetch()}>
-          Reintentar
-        </Button>
-      </View>
-    );
+    return <ErrorState onRetry={() => torneoQuery.refetch()} />;
   }
 
   if (!torneoQuery.data?.disponible || !torneoQuery.data.torneo) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium">Este torneo no está disponible.</Text>
-      </View>
-    );
+    return <EmptyState message="Este torneo no está disponible." />;
   }
 
   const torneo = torneoQuery.data.torneo;
@@ -121,31 +108,47 @@ export function TournamentDetailScreen() {
 
       <View style={styles.organizador} testID="torneo-organizador">
         {torneo.organizadorFotoUrl ? <Avatar.Image size={40} source={{ uri: torneo.organizadorFotoUrl }} /> : <Avatar.Icon size={40} icon="account" />}
-        <Button mode="text" onPress={() => verPerfil(torneo.organizadorId)}>
+        <AppButton variant="ghost" onPress={() => verPerfil(torneo.organizadorId)}>
           {torneo.organizadorNombre ?? 'Organizador'}
-        </Button>
+        </AppButton>
       </View>
 
       <View style={styles.filaAcciones}>
         {puedeEditar ? (
-          <Button testID="torneo-editar" onPress={() => navigationLocal.navigate('TournamentForm', { tournamentId: torneo.id })}>
+          <AppButton
+            variant="ghost"
+            testID="torneo-editar"
+            onPress={() => navigationLocal.navigate('TournamentForm', { tournamentId: torneo.id })}
+          >
             Editar
-          </Button>
+          </AppButton>
         ) : null}
         {puedeConvocar ? (
-          <Button testID="torneo-convocar" onPress={() => navigationLocal.navigate('TournamentInvitations', { tournamentId: torneo.id })}>
+          <AppButton
+            variant="ghost"
+            testID="torneo-convocar"
+            onPress={() => navigationLocal.navigate('TournamentInvitations', { tournamentId: torneo.id })}
+          >
             Convocar equipos
-          </Button>
+          </AppButton>
         ) : null}
         {tieneCuadro ? (
-          <Button testID="torneo-ver-cuadro" onPress={() => navigationLocal.navigate('TournamentBracket', { tournamentId: torneo.id })}>
+          <AppButton
+            variant="ghost"
+            testID="torneo-ver-cuadro"
+            onPress={() => navigationLocal.navigate('TournamentBracket', { tournamentId: torneo.id })}
+          >
             Ver cuadro
-          </Button>
+          </AppButton>
         ) : null}
         {tieneTabla ? (
-          <Button testID="torneo-ver-tabla" onPress={() => navigationLocal.navigate('TournamentStandings', { tournamentId: torneo.id })}>
+          <AppButton
+            variant="ghost"
+            testID="torneo-ver-tabla"
+            onPress={() => navigationLocal.navigate('TournamentStandings', { tournamentId: torneo.id })}
+          >
             Tabla de posiciones
-          </Button>
+          </AppButton>
         ) : null}
       </View>
 
@@ -155,12 +158,12 @@ export function TournamentDetailScreen() {
         keyExtractor={(equipo) => equipo.equipoId}
         renderItem={({ item }: { item: InscribedTeam }) => (
           <View style={styles.filaEquipo} testID={`torneo-equipo-${item.equipoId}`}>
-            <Button mode="text" onPress={() => verEquipo(item.equipoId)}>
+            <AppButton variant="ghost" onPress={() => verEquipo(item.equipoId)}>
               {item.nombre}
-            </Button>
-            <Button mode="text" onPress={() => verPerfil(item.capitanId)}>
+            </AppButton>
+            <AppButton variant="ghost" onPress={() => verPerfil(item.capitanId)}>
               {item.capitanNombre ?? 'Capitán'}
-            </Button>
+            </AppButton>
           </View>
         )}
       />
@@ -172,16 +175,16 @@ export function TournamentDetailScreen() {
       ) : null}
 
       {puedeRetirar ? (
-        <Button
+        <AppButton
+          variant="outline"
           testID="torneo-retirar-equipo"
-          mode="outlined"
           onPress={() => retirar.mutate(equipoPropioInscrito!.equipoId)}
           loading={retirar.isPending}
           disabled={retirar.isPending}
           style={styles.boton}
         >
           Retirar mi equipo
-        </Button>
+        </AppButton>
       ) : null}
 
       {iniciar.isError ? (
@@ -198,16 +201,24 @@ export function TournamentDetailScreen() {
               retiros de equipo. ¿Confirmás que querés iniciarlo?
             </Text>
             <View style={styles.filaBotones}>
-              <Button onPress={() => setConfirmandoInicio(false)}>Volver</Button>
-              <Button testID="torneo-confirmar-inicio-boton" mode="contained" onPress={() => iniciar.mutate()} loading={iniciar.isPending} disabled={iniciar.isPending}>
+              <AppButton variant="ghost" onPress={() => setConfirmandoInicio(false)}>
+                Volver
+              </AppButton>
+              <AppButton
+                variant="primary"
+                testID="torneo-confirmar-inicio-boton"
+                onPress={() => iniciar.mutate()}
+                loading={iniciar.isPending}
+                disabled={iniciar.isPending}
+              >
                 Confirmar inicio
-              </Button>
+              </AppButton>
             </View>
           </View>
         ) : (
-          <Button testID="torneo-iniciar" mode="outlined" onPress={() => setConfirmandoInicio(true)} style={styles.boton}>
+          <AppButton variant="outline" testID="torneo-iniciar" onPress={() => setConfirmandoInicio(true)} style={styles.boton}>
             Iniciar torneo
-          </Button>
+          </AppButton>
         )
       ) : null}
 
@@ -222,16 +233,24 @@ export function TournamentDetailScreen() {
           <View style={styles.confirmacion} testID="torneo-confirmar-cancelacion">
             <Text variant="bodyMedium">¿Confirmás que querés cancelar este torneo?</Text>
             <View style={styles.filaBotones}>
-              <Button onPress={() => setConfirmandoCancelacion(false)}>Volver</Button>
-              <Button testID="torneo-confirmar-cancelacion-boton" mode="contained" onPress={() => cancelar.mutate()} loading={cancelar.isPending} disabled={cancelar.isPending}>
+              <AppButton variant="ghost" onPress={() => setConfirmandoCancelacion(false)}>
+                Volver
+              </AppButton>
+              <AppButton
+                variant="danger"
+                testID="torneo-confirmar-cancelacion-boton"
+                onPress={() => cancelar.mutate()}
+                loading={cancelar.isPending}
+                disabled={cancelar.isPending}
+              >
                 Confirmar cancelación
-              </Button>
+              </AppButton>
             </View>
           </View>
         ) : (
-          <Button testID="torneo-cancelar" mode="outlined" onPress={() => setConfirmandoCancelacion(true)} style={styles.boton}>
+          <AppButton variant="outline" testID="torneo-cancelar" onPress={() => setConfirmandoCancelacion(true)} style={styles.boton}>
             Cancelar torneo
-          </Button>
+          </AppButton>
         )
       ) : null}
     </View>
@@ -257,12 +276,6 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: spacing.lg,
     gap: spacing.xs,
-  },
-  centro: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
   },
   organizador: {
     flexDirection: 'row',
@@ -294,10 +307,6 @@ const styles = StyleSheet.create({
   },
   mensajeError: {
     marginBottom: spacing.sm,
-  },
-  mensaje: {
-    marginBottom: spacing.md,
-    textAlign: 'center',
   },
   boton: {
     marginTop: spacing.md,

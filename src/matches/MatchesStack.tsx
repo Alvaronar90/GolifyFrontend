@@ -1,6 +1,7 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import { SentInvitationsScreen } from '../invitations/SentInvitationsScreen';
+import { useAppHeaderOptions } from '../shared/navigation/headerOptions';
 import { MatchCreateScreen } from './MatchCreateScreen';
 import { MatchDetailScreen } from './MatchDetailScreen';
 import { MatchesSearchScreen } from './MatchesSearchScreen';
@@ -18,8 +19,9 @@ const Stack = createNativeStackNavigator<MatchesStackParamList>();
 
 /** Stack anidado dentro de la tab "Encuentros" — mismo patrón que CourtsStack/ProfileStack. */
 export function MatchesStack() {
+  const headerOptions = useAppHeaderOptions();
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={{ ...headerOptions, headerShown: false }}>
       <Stack.Screen name="MatchesHome" component={MatchesSearchScreen} />
       <Stack.Screen name="MatchDetail" component={MatchDetailScreen} options={{ headerShown: true, title: 'Encuentro' }} />
       <Stack.Screen name="MatchCreate" component={MatchCreateScreen} options={{ headerShown: true, title: 'Crear encuentro' }} />

@@ -8,9 +8,15 @@ import * as deviceRegistration from '../notifications/deviceRegistration';
 import * as authApi from './api/authApi';
 import { LoginScreen } from './LoginScreen';
 
+const mockNavigate = jest.fn();
+
 jest.mock('./api/authApi');
 jest.mock('../notifications/api/notificationsApi');
 jest.mock('../notifications/deviceRegistration');
+jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
+  useNavigation: () => ({ navigate: mockNavigate }),
+}));
 
 const loginMock = authApi.login as jest.Mock;
 const registrarDispositivoMock = notificationsApi.registrarDispositivo as jest.Mock;
@@ -27,6 +33,14 @@ describe('LoginScreen', () => {
     jest.resetAllMocks();
     useSessionStore.setState({ sesion: null, hidratada: true, dispositivoToken: null });
     obtenerTokenDispositivoMock.mockResolvedValue(null);
+  });
+
+  it('el link "¿Olvidaste tu contraseña?" navega a ForgotPassword', async () => {
+    const { getByTestId } = await renderWithProviders(<LoginScreen />);
+
+    await fireEvent.press(getByTestId('login-olvide-password'));
+
+    expect(mockNavigate).toHaveBeenCalledWith('ForgotPassword');
   });
 
   it('login exitoso puebla la sesión con los tokens recibidos', async () => {

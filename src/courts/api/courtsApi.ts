@@ -1,14 +1,22 @@
 import { apiFetch } from '../../shared/api/httpClient';
-import type { Court, CourtFormRequest, CourtsPage, EstadoCancha } from './types';
+import type {
+  Court,
+  CourtFormRequest,
+  CourtsPage,
+  EstadoCancha,
+  EstadoSolicitudDuenoCancha,
+  OwnerApplication,
+  OwnerApplicationListItem,
+} from './types';
 
 interface BuscarCanchasParams {
-  ciudad: string;
+  municipioId: number;
   cursor?: string;
   limit?: number;
 }
 
-export function buscarCanchas({ ciudad, cursor, limit }: BuscarCanchasParams): Promise<CourtsPage> {
-  const params = new URLSearchParams({ ciudad });
+export function buscarCanchas({ municipioId, cursor, limit }: BuscarCanchasParams): Promise<CourtsPage> {
+  const params = new URLSearchParams({ municipioId: String(municipioId) });
   if (cursor) {
     params.set('cursor', cursor);
   }
@@ -45,4 +53,24 @@ export function cambiarEstadoCancha(id: string, estado: EstadoCancha): Promise<C
     method: 'PATCH',
     body: JSON.stringify({ estado }),
   });
+}
+
+export function enviarSolicitudDueno(): Promise<OwnerApplication> {
+  return apiFetch<OwnerApplication>('/courts/owner-applications', { method: 'POST' });
+}
+
+export function obtenerMiSolicitudDueno(): Promise<OwnerApplication> {
+  return apiFetch<OwnerApplication>('/courts/owner-applications/me');
+}
+
+export function listarSolicitudesDueno(estado: EstadoSolicitudDuenoCancha): Promise<{ items: OwnerApplicationListItem[] }> {
+  return apiFetch<{ items: OwnerApplicationListItem[] }>(`/courts/owner-applications?estado=${estado}`);
+}
+
+export function aprobarSolicitudDueno(usuarioId: string): Promise<void> {
+  return apiFetch<void>(`/courts/owner-applications/${usuarioId}/approve`, { method: 'POST' });
+}
+
+export function rechazarSolicitudDueno(usuarioId: string): Promise<void> {
+  return apiFetch<void>(`/courts/owner-applications/${usuarioId}/reject`, { method: 'POST' });
 }

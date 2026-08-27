@@ -1,8 +1,12 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Card, Text } from 'react-native-paper';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Text } from 'react-native-paper';
 
+import { AppCard } from '../shared/components/Card';
+import { EmptyState } from '../shared/components/EmptyState';
+import { ErrorState } from '../shared/components/ErrorState';
+import { LoadingState } from '../shared/components/LoadingState';
 import { useSessionStore } from '../shared/session/sessionStore';
 import { spacing } from '../shared/theme/theme';
 import { useTournament } from './hooks/useTournament';
@@ -21,38 +25,22 @@ export function TournamentBracketScreen() {
   const partidosQuery = useTournamentMatches(params.tournamentId);
 
   if (torneoQuery.isLoading || partidosQuery.isLoading) {
-    return (
-      <View style={styles.centro} testID="cuadro-cargando">
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <LoadingState testID="cuadro-cargando" />;
   }
 
   if (torneoQuery.isError || partidosQuery.isError) {
     return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium" style={styles.mensaje}>
-          No se pudo conectar con el servidor.
-        </Text>
-        <Button
-          mode="contained"
-          onPress={() => {
-            torneoQuery.refetch();
-            partidosQuery.refetch();
-          }}
-        >
-          Reintentar
-        </Button>
-      </View>
+      <ErrorState
+        onRetry={() => {
+          torneoQuery.refetch();
+          partidosQuery.refetch();
+        }}
+      />
     );
   }
 
   if (!torneoQuery.data?.disponible || !torneoQuery.data.torneo) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium">Este torneo no está disponible.</Text>
-      </View>
-    );
+    return <EmptyState message="Este torneo no está disponible." />;
   }
 
   const torneo = torneoQuery.data.torneo;
@@ -60,11 +48,7 @@ export function TournamentBracketScreen() {
   const partidos = partidosQuery.data?.items ?? [];
 
   if (partidos.length === 0) {
-    return (
-      <View style={styles.centro} testID="cuadro-vacio">
-        <Text variant="bodyMedium">Este torneo todavía no inició.</Text>
-      </View>
-    );
+    return <EmptyState testID="cuadro-vacio" message="Este torneo todavía no inició." />;
   }
 
   function puedeCargarResultado(partido: Match): boolean {
@@ -80,8 +64,8 @@ export function TournamentBracketScreen() {
   function tarjetaPartido(partido: Match) {
     const operable = puedeCargarResultado(partido);
     return (
-      <Card key={partido.id} testID={`cuadro-partido-${partido.id}`} style={styles.tarjeta} onPress={operable ? () => abrirPartido(partido) : undefined}>
-        <Card.Content>
+      <AppCard key={partido.id} testID={`cuadro-partido-${partido.id}`} style={styles.tarjeta} onPress={operable ? () => abrirPartido(partido) : undefined}>
+        <AppCard.Content>
           <Text variant="bodyMedium">{partido.equipoANombre ?? 'Por definir'}</Text>
           <Text variant="bodySmall">vs</Text>
           <Text variant="bodyMedium">{partido.equipoBNombre ?? 'Por definir'}</Text>
@@ -95,8 +79,8 @@ export function TournamentBracketScreen() {
               Tocá para cargar el resultado
             </Text>
           ) : null}
-        </Card.Content>
-      </Card>
+        </AppCard.Content>
+      </AppCard>
     );
   }
 
@@ -133,12 +117,6 @@ const styles = StyleSheet.create({
   container: {
     padding: spacing.lg,
   },
-  centro: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
-  },
   ronda: {
     marginBottom: spacing.md,
   },
@@ -148,9 +126,5 @@ const styles = StyleSheet.create({
   aviso: {
     marginTop: spacing.xs,
     fontStyle: 'italic',
-  },
-  mensaje: {
-    marginBottom: spacing.md,
-    textAlign: 'center',
   },
 });

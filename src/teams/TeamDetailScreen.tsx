@@ -1,10 +1,14 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { NavigationProp, ParamListBase, RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
-import { Avatar, Button, Text } from 'react-native-paper';
+import { FlatList, StyleSheet, View } from 'react-native';
+import { Avatar, Text } from 'react-native-paper';
 
 import { ApiError } from '../shared/api/httpClient';
+import { AppButton } from '../shared/components/Button';
+import { EmptyState } from '../shared/components/EmptyState';
+import { ErrorState } from '../shared/components/ErrorState';
+import { LoadingState } from '../shared/components/LoadingState';
 import { useSessionStore } from '../shared/session/sessionStore';
 import { spacing } from '../shared/theme/theme';
 import { useDisbandTeam } from './hooks/useDisbandTeam';
@@ -30,32 +34,15 @@ export function TeamDetailScreen() {
   const [confirmandoDisolucion, setConfirmandoDisolucion] = useState(false);
 
   if (equipoQuery.isLoading) {
-    return (
-      <View style={styles.centro} testID="equipo-cargando">
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <LoadingState testID="equipo-cargando" />;
   }
 
   if (equipoQuery.isError) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium" style={styles.mensaje}>
-          No se pudo conectar con el servidor.
-        </Text>
-        <Button mode="contained" onPress={() => equipoQuery.refetch()}>
-          Reintentar
-        </Button>
-      </View>
-    );
+    return <ErrorState onRetry={() => equipoQuery.refetch()} />;
   }
 
   if (!equipoQuery.data?.disponible || !equipoQuery.data.equipo) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium">Este equipo no está disponible.</Text>
-      </View>
-    );
+    return <EmptyState message="Este equipo no está disponible." />;
   }
 
   const { equipo, miembros } = equipoQuery.data.equipo;
@@ -80,19 +67,23 @@ export function TeamDetailScreen() {
 
       <View style={styles.capitan} testID="equipo-capitan">
         {equipo.capitanFotoUrl ? <Avatar.Image size={40} source={{ uri: equipo.capitanFotoUrl }} /> : <Avatar.Icon size={40} icon="account" />}
-        <Button mode="text" onPress={() => verPerfil(equipo.capitanId)}>
+        <AppButton variant="ghost" onPress={() => verPerfil(equipo.capitanId)}>
           {equipo.capitanNombre ?? 'Capitán'}
-        </Button>
+        </AppButton>
       </View>
 
       {activo && esCapitan ? (
         <View style={styles.filaAcciones}>
-          <Button testID="equipo-editar" onPress={() => navigationLocal.navigate('TeamForm', { teamId: equipo.id })}>
+          <AppButton variant="ghost" testID="equipo-editar" onPress={() => navigationLocal.navigate('TeamForm', { teamId: equipo.id })}>
             Editar
-          </Button>
-          <Button testID="equipo-invitar" onPress={() => navigationLocal.navigate('TeamInvitations', { teamId: equipo.id })}>
+          </AppButton>
+          <AppButton
+            variant="ghost"
+            testID="equipo-invitar"
+            onPress={() => navigationLocal.navigate('TeamInvitations', { teamId: equipo.id })}
+          >
             Invitar miembros
-          </Button>
+          </AppButton>
         </View>
       ) : null}
 
@@ -107,22 +98,35 @@ export function TeamDetailScreen() {
         keyExtractor={(miembro) => miembro.usuarioId}
         renderItem={({ item }: { item: TeamMember }) => (
           <View style={styles.filaMiembro} testID={`miembro-${item.usuarioId}`}>
-            <Button mode="text" onPress={() => verPerfil(item.usuarioId)}>
+            <AppButton variant="ghost" onPress={() => verPerfil(item.usuarioId)}>
               {item.nombre ?? 'Jugador sin perfil completado'} {item.rol === 'CAPITAN' ? '(capitán)' : ''}
-            </Button>
+            </AppButton>
             {activo && esCapitan && item.usuarioId !== usuarioId ? (
-              <Button testID={`miembro-expulsar-${item.usuarioId}`} onPress={() => expulsar.mutate(item.usuarioId)} loading={expulsar.isPending} disabled={expulsar.isPending}>
+              <AppButton
+                variant="danger"
+                testID={`miembro-expulsar-${item.usuarioId}`}
+                onPress={() => expulsar.mutate(item.usuarioId)}
+                loading={expulsar.isPending}
+                disabled={expulsar.isPending}
+              >
                 Expulsar
-              </Button>
+              </AppButton>
             ) : null}
           </View>
         )}
       />
 
       {puedeSalir ? (
-        <Button testID="equipo-salir" mode="outlined" onPress={() => salir.mutate()} loading={salir.isPending} disabled={salir.isPending} style={styles.boton}>
+        <AppButton
+          variant="outline"
+          testID="equipo-salir"
+          onPress={() => salir.mutate()}
+          loading={salir.isPending}
+          disabled={salir.isPending}
+          style={styles.boton}
+        >
           Salir del equipo
-        </Button>
+        </AppButton>
       ) : null}
 
       {disolver.isError ? (
@@ -136,16 +140,24 @@ export function TeamDetailScreen() {
           <View style={styles.confirmacion} testID="equipo-confirmar-disolucion">
             <Text variant="bodyMedium">¿Confirmás que querés disolver este equipo? Esta acción no se puede deshacer.</Text>
             <View style={styles.filaBotones}>
-              <Button onPress={() => setConfirmandoDisolucion(false)}>Volver</Button>
-              <Button testID="equipo-confirmar-disolucion-boton" mode="contained" onPress={() => disolver.mutate()} loading={disolver.isPending} disabled={disolver.isPending}>
+              <AppButton variant="ghost" onPress={() => setConfirmandoDisolucion(false)}>
+                Volver
+              </AppButton>
+              <AppButton
+                variant="danger"
+                testID="equipo-confirmar-disolucion-boton"
+                onPress={() => disolver.mutate()}
+                loading={disolver.isPending}
+                disabled={disolver.isPending}
+              >
                 Confirmar disolución
-              </Button>
+              </AppButton>
             </View>
           </View>
         ) : (
-          <Button testID="equipo-disolver" mode="outlined" onPress={() => setConfirmandoDisolucion(true)} style={styles.boton}>
+          <AppButton variant="outline" testID="equipo-disolver" onPress={() => setConfirmandoDisolucion(true)} style={styles.boton}>
             Disolver equipo
-          </Button>
+          </AppButton>
         )
       ) : null}
     </View>
@@ -164,12 +176,6 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: spacing.lg,
     gap: spacing.xs,
-  },
-  centro: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
   },
   capitan: {
     flexDirection: 'row',
@@ -197,10 +203,6 @@ const styles = StyleSheet.create({
   },
   mensajeError: {
     marginBottom: spacing.sm,
-  },
-  mensaje: {
-    marginBottom: spacing.md,
-    textAlign: 'center',
   },
   boton: {
     marginTop: spacing.md,

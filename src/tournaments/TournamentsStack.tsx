@@ -1,5 +1,6 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
+import { useAppHeaderOptions } from '../shared/navigation/headerOptions';
 import { MatchResultFormScreen } from './MatchResultFormScreen';
 import { MyTournamentsScreen } from './MyTournamentsScreen';
 import { TournamentBracketScreen } from './TournamentBracketScreen';
@@ -24,8 +25,9 @@ const Stack = createNativeStackNavigator<TournamentsStackParamList>();
 
 /** Stack anidado dentro de la tab "Torneos" — mismo patrón que CourtsStack/MatchesStack/TeamsStack. */
 export function TournamentsStack() {
+  const headerOptions = useAppHeaderOptions();
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={{ ...headerOptions, headerShown: false }}>
       <Stack.Screen name="TournamentsHome" component={TournamentsSearchScreen} />
       <Stack.Screen name="TournamentDetail" component={TournamentDetailScreen} options={{ headerShown: true, title: 'Torneo' }} />
       <Stack.Screen name="TournamentForm" component={TournamentFormScreen} options={{ headerShown: true, title: 'Torneo' }} />

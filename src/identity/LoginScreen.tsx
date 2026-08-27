@@ -1,9 +1,14 @@
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
+import { useNavigation } from '@react-navigation/native';
 import { Controller, useForm } from 'react-hook-form';
-import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, HelperText, Text, TextInput } from 'react-native-paper';
+import { ScrollView, StyleSheet } from 'react-native';
+import { Text } from 'react-native-paper';
 
 import { ApiError } from '../shared/api/httpClient';
+import { AppButton } from '../shared/components/Button';
+import { AppTextField } from '../shared/components/Input';
 import { spacing } from '../shared/theme/theme';
+import type { AuthStackParamList } from './AuthStack';
 import { useLogin } from './hooks/useLogin';
 
 interface FormValues {
@@ -14,6 +19,7 @@ interface FormValues {
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function LoginScreen() {
+  const navigation = useNavigation<NativeStackNavigationProp<AuthStackParamList, 'Login'>>();
   const login = useLogin();
 
   const {
@@ -37,20 +43,16 @@ export function LoginScreen() {
         name="email"
         rules={{ required: true, pattern: EMAIL_REGEX }}
         render={({ field }) => (
-          <View style={styles.campo}>
-            <TextInput
-              testID="login-email"
-              label="Email"
-              value={field.value}
-              onChangeText={field.onChange}
-              autoCapitalize="none"
-              keyboardType="email-address"
-              error={!!errors.email}
-            />
-            <HelperText type="error" visible={!!errors.email}>
-              Ingresá un email válido.
-            </HelperText>
-          </View>
+          <AppTextField
+            testID="login-email"
+            label="Email"
+            value={field.value}
+            onChangeText={field.onChange}
+            autoCapitalize="none"
+            keyboardType="email-address"
+            error={!!errors.email}
+            helperText={errors.email ? 'Ingresá un email válido.' : undefined}
+          />
         )}
       />
 
@@ -59,19 +61,15 @@ export function LoginScreen() {
         name="password"
         rules={{ required: true }}
         render={({ field }) => (
-          <View style={styles.campo}>
-            <TextInput
-              testID="login-password"
-              label="Contraseña"
-              value={field.value}
-              onChangeText={field.onChange}
-              secureTextEntry
-              error={!!errors.password}
-            />
-            <HelperText type="error" visible={!!errors.password}>
-              Ingresá tu contraseña.
-            </HelperText>
-          </View>
+          <AppTextField
+            testID="login-password"
+            label="Contraseña"
+            value={field.value}
+            onChangeText={field.onChange}
+            secureTextEntry
+            error={!!errors.password}
+            helperText={errors.password ? 'Ingresá tu contraseña.' : undefined}
+          />
         )}
       />
 
@@ -81,9 +79,23 @@ export function LoginScreen() {
         </Text>
       ) : null}
 
-      <Button testID="login-submit" mode="contained" onPress={onSubmit} loading={login.isPending} disabled={login.isPending}>
+      <AppButton
+        variant="primary"
+        testID="login-submit"
+        onPress={onSubmit}
+        loading={login.isPending}
+        disabled={login.isPending}
+      >
         Iniciar sesión
-      </Button>
+      </AppButton>
+
+      <AppButton variant="ghost" testID="login-ir-registro" onPress={() => navigation.navigate('Registro')}>
+        ¿No tenés cuenta? Registrate
+      </AppButton>
+
+      <AppButton variant="ghost" testID="login-olvide-password" onPress={() => navigation.navigate('ForgotPassword')}>
+        ¿Olvidaste tu contraseña?
+      </AppButton>
     </ScrollView>
   );
 }
@@ -107,9 +119,6 @@ const styles = StyleSheet.create({
   },
   titulo: {
     marginBottom: spacing.md,
-  },
-  campo: {
-    marginBottom: spacing.xs,
   },
   mensajeError: {
     marginBottom: spacing.sm,

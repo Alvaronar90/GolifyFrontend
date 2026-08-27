@@ -1,9 +1,14 @@
 import { RouteProp, useRoute } from '@react-navigation/native';
 import { Controller, useForm } from 'react-hook-form';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
-import { Button, Card, HelperText, SegmentedButtons, Text, TextInput } from 'react-native-paper';
+import { FlatList, StyleSheet, View } from 'react-native';
+import { SegmentedButtons, Text } from 'react-native-paper';
 
 import type { CourtsStackParamList } from '../courts/CourtsStack';
+import { AppButton } from '../shared/components/Button';
+import { AppCard } from '../shared/components/Card';
+import { AppTextField } from '../shared/components/Input';
+import { ErrorState } from '../shared/components/ErrorState';
+import { LoadingState } from '../shared/components/LoadingState';
 import { spacing } from '../shared/theme/theme';
 import { useDeletePaymentMethod } from './hooks/useDeletePaymentMethod';
 import { usePaymentMethods } from './hooks/usePaymentMethods';
@@ -32,24 +37,11 @@ export function PaymentMethodsScreen() {
   } = useForm<FormValues>({ defaultValues: { tipo: 'NEQUI', dato: '', alias: '' } });
 
   if (medios.isLoading) {
-    return (
-      <View style={styles.centro} testID="medios-cargando">
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <LoadingState testID="medios-cargando" />;
   }
 
   if (medios.isError) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium" style={styles.mensaje}>
-          No se pudo conectar con el servidor.
-        </Text>
-        <Button mode="contained" onPress={() => medios.refetch()}>
-          Reintentar
-        </Button>
-      </View>
-    );
+    return <ErrorState onRetry={() => medios.refetch()} />;
   }
 
   const onSubmit = handleSubmit(async (valores) => {
@@ -72,19 +64,20 @@ export function PaymentMethodsScreen() {
           </Text>
         }
         renderItem={({ item }: { item: PaymentMethod }) => (
-          <Card testID={`medio-${item.id}`} style={styles.tarjeta}>
-            <Card.Title title={`${item.tipo}: ${item.dato}`} subtitle={item.alias ?? undefined} />
-            <Card.Actions>
-              <Button
+          <AppCard testID={`medio-${item.id}`} style={styles.tarjeta}>
+            <AppCard.Title title={`${item.tipo}: ${item.dato}`} subtitle={item.alias ?? undefined} />
+            <AppCard.Actions>
+              <AppButton
+                variant="danger"
                 testID={`medio-eliminar-${item.id}`}
                 onPress={() => eliminar.mutate(item.id)}
                 loading={eliminar.isPending}
                 disabled={eliminar.isPending}
               >
                 Eliminar
-              </Button>
-            </Card.Actions>
-          </Card>
+              </AppButton>
+            </AppCard.Actions>
+          </AppCard>
         )}
       />
 
@@ -114,18 +107,14 @@ export function PaymentMethodsScreen() {
         name="dato"
         rules={{ required: true }}
         render={({ field }) => (
-          <View style={styles.campo}>
-            <TextInput
-              testID="medio-dato"
-              label="Número o dato"
-              value={field.value}
-              onChangeText={field.onChange}
-              error={!!errors.dato}
-            />
-            <HelperText type="error" visible={!!errors.dato}>
-              Este campo es obligatorio.
-            </HelperText>
-          </View>
+          <AppTextField
+            testID="medio-dato"
+            label="Número o dato"
+            value={field.value}
+            onChangeText={field.onChange}
+            error={!!errors.dato}
+            helperText={errors.dato ? 'Este campo es obligatorio.' : undefined}
+          />
         )}
       />
 
@@ -133,9 +122,7 @@ export function PaymentMethodsScreen() {
         control={control}
         name="alias"
         render={({ field }) => (
-          <View style={styles.campo}>
-            <TextInput testID="medio-alias" label="Alias (opcional)" value={field.value} onChangeText={field.onChange} />
-          </View>
+          <AppTextField testID="medio-alias" label="Alias (opcional)" value={field.value} onChangeText={field.onChange} />
         )}
       />
 
@@ -145,9 +132,15 @@ export function PaymentMethodsScreen() {
         </Text>
       ) : null}
 
-      <Button testID="medio-publicar" mode="contained" onPress={onSubmit} loading={publicar.isPending} disabled={publicar.isPending}>
+      <AppButton
+        variant="primary"
+        testID="medio-publicar"
+        onPress={onSubmit}
+        loading={publicar.isPending}
+        disabled={publicar.isPending}
+      >
         Publicar
-      </Button>
+      </AppButton>
     </View>
   );
 }
@@ -155,12 +148,6 @@ export function PaymentMethodsScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: spacing.lg,
-  },
-  centro: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
     padding: spacing.lg,
   },
   tarjeta: {

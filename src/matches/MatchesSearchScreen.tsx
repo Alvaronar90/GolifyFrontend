@@ -1,10 +1,14 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
-import { Button, SegmentedButtons, Text } from 'react-native-paper';
+import { FlatList, StyleSheet, View } from 'react-native';
+import { SegmentedButtons } from 'react-native-paper';
 
+import { CampoFecha } from '../shared/components/CampoFecha';
+import { AppButton } from '../shared/components/Button';
+import { EmptyState } from '../shared/components/EmptyState';
+import { ErrorState } from '../shared/components/ErrorState';
+import { LoadingState } from '../shared/components/LoadingState';
 import { spacing } from '../shared/theme/theme';
 import { useMatchesSearch } from './hooks/useMatchesSearch';
 import type { Match, Nivel } from './api/types';
@@ -20,7 +24,6 @@ export function MatchesSearchScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<MatchesStackParamList>>();
   const [fecha, setFecha] = useState<Date | null>(null);
   const [nivel, setNivel] = useState<NivelFiltro>('TODOS');
-  const [mostrarSelectorFecha, setMostrarSelectorFecha] = useState(false);
 
   const busqueda = useMatchesSearch({
     fecha: fecha ? aFechaIso(fecha) : undefined,
@@ -30,9 +33,14 @@ export function MatchesSearchScreen() {
 
   return (
     <View style={styles.container}>
-      <Button testID="encuentros-crear" mode="contained" onPress={() => navigation.navigate('MatchCreate', {})} style={styles.botonCrear}>
+      <AppButton
+        variant="primary"
+        testID="encuentros-crear"
+        onPress={() => navigation.navigate('MatchCreate', {})}
+        style={styles.botonCrear}
+      >
         Crear encuentro
-      </Button>
+      </AppButton>
 
       <SegmentedButtons
         value={nivel}
@@ -47,70 +55,51 @@ export function MatchesSearchScreen() {
       />
 
       <View style={styles.filaFecha}>
-        <Button testID="encuentros-fecha" mode="outlined" onPress={() => setMostrarSelectorFecha(true)}>
-          {fecha ? fecha.toLocaleDateString() : 'Cualquier fecha'}
-        </Button>
+        <CampoFecha
+          testID="encuentros-fecha"
+          modo="date"
+          valor={fecha}
+          onCambiar={setFecha}
+          etiquetaVacia="Cualquier fecha"
+          minimumDate={new Date()}
+        />
         {fecha ? (
-          <Button testID="encuentros-limpiar-fecha" onPress={() => setFecha(null)}>
+          <AppButton variant="ghost" testID="encuentros-limpiar-fecha" onPress={() => setFecha(null)}>
             Quitar filtro
-          </Button>
+          </AppButton>
         ) : null}
       </View>
-      {mostrarSelectorFecha ? (
-        <DateTimePicker
-          value={fecha ?? new Date()}
-          mode="date"
-          minimumDate={new Date()}
-          onChange={(_evento, seleccion) => {
-            setMostrarSelectorFecha(false);
-            if (seleccion) {
-              setFecha(seleccion);
-            }
-          }}
-        />
-      ) : null}
 
       {busqueda.isLoading ? (
-        <View style={styles.centro} testID="encuentros-cargando">
-          <ActivityIndicator size="large" />
-        </View>
+        <LoadingState testID="encuentros-cargando" />
       ) : busqueda.isError ? (
-        <View style={styles.centro}>
-          <Text variant="bodyMedium" style={styles.mensaje}>
-            No se pudo conectar con el servidor.
-          </Text>
-          <Button mode="contained" onPress={() => busqueda.refetch()}>
-            Reintentar
-          </Button>
-        </View>
+        <ErrorState onRetry={() => busqueda.refetch()} />
       ) : encuentros.length === 0 ? (
-        <View style={styles.centro} testID="encuentros-vacio">
-          <Text variant="bodyMedium">No hay encuentros disponibles con esos filtros.</Text>
-        </View>
+        <EmptyState testID="encuentros-vacio" message="No hay encuentros disponibles con esos filtros." />
       ) : (
         <FlatList
           data={encuentros}
           keyExtractor={(encuentro) => encuentro.id}
           renderItem={({ item }: { item: Match }) => (
-            <Button
+            <AppButton
+              variant="outline"
               testID={`encuentro-item-${item.id}`}
-              mode="outlined"
               onPress={() => navigation.navigate('MatchDetail', { encuentroId: item.id })}
               style={styles.item}
             >
               {`${item.titulo} — ${item.cuposRestantes}/${item.cupoMaximo} cupos`}
-            </Button>
+            </AppButton>
           )}
           ListFooterComponent={
             busqueda.hasNextPage ? (
-              <Button
+              <AppButton
+                variant="outline"
                 testID="encuentros-cargar-mas"
-                mode="outlined"
                 onPress={() => busqueda.fetchNextPage()}
                 loading={busqueda.isFetchingNextPage}
               >
                 Cargar más
-              </Button>
+              </AppButton>
             ) : null
           }
         />
@@ -135,17 +124,7 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     marginBottom: spacing.md,
   },
-  centro: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
-  },
   item: {
     marginBottom: spacing.sm,
-  },
-  mensaje: {
-    marginBottom: spacing.md,
-    textAlign: 'center',
   },
 });

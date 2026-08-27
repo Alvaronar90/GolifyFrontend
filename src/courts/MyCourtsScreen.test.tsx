@@ -1,5 +1,6 @@
 import { fireEvent, waitFor } from '@testing-library/react-native';
 
+import { ApiError } from '../shared/api/httpClient';
 import { useSessionStore } from '../shared/session/sessionStore';
 import { renderWithProviders } from '../shared/testUtils/renderWithProviders';
 import * as courtsApi from './api/courtsApi';
@@ -13,6 +14,8 @@ jest.mock('@react-navigation/native', () => ({
 
 const obtenerMisCanchasMock = courtsApi.obtenerMisCanchas as jest.Mock;
 const cambiarEstadoCanchaMock = courtsApi.cambiarEstadoCancha as jest.Mock;
+const obtenerMiSolicitudDuenoMock = courtsApi.obtenerMiSolicitudDueno as jest.Mock;
+const enviarSolicitudDuenoMock = courtsApi.enviarSolicitudDueno as jest.Mock;
 
 const SESION_DUENO = {
   accessToken: 'a.b.c',
@@ -28,8 +31,10 @@ const CANCHA_ACTIVA = {
   nombre: 'Cancha El Bosque',
   descripcion: null,
   direccion: 'Calle 1',
-  ciudad: 'Pasto',
-  departamento: 'Nariño',
+  departamentoId: 81,
+  departamentoNombre: 'Nariño',
+  municipioId: 2874,
+  municipioNombre: 'Pasto',
   estado: 'ACTIVA',
   creadoEn: '2026-01-01T00:00:00Z',
   duenoUsuarioId: 'u1',
@@ -41,6 +46,7 @@ describe('MyCourtsScreen', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     useSessionStore.setState({ sesion: SESION_DUENO, hidratada: true });
+    obtenerMiSolicitudDuenoMock.mockResolvedValue({ estado: 'APROBADO', creadoEn: '2026-01-01T00:00:00Z' });
   });
 
   it('muestra las canchas propias con su estado', async () => {
@@ -90,5 +96,39 @@ describe('MyCourtsScreen', () => {
       expect(getByText('No se pudo conectar con el servidor.')).toBeTruthy();
       expect(getByText('Reintentar')).toBeTruthy();
     });
+  });
+
+  it('sin ninguna solicitud enviada muestra el botón de envío manual', async () => {
+    obtenerMiSolicitudDuenoMock.mockRejectedValue(new ApiError(404, 'No existe solicitud'));
+    enviarSolicitudDuenoMock.mockResolvedValue({ estado: 'PENDIENTE', creadoEn: '2026-01-01T00:00:00Z' });
+
+    const { getByTestId } = await renderWithProviders(<MyCourtsScreen />);
+
+    await waitFor(() => expect(getByTestId('solicitud-dueno-ausente')).toBeTruthy());
+    await fireEvent.press(getByTestId('solicitud-dueno-ausente-boton'));
+
+    await waitFor(() => expect(enviarSolicitudDuenoMock).toHaveBeenCalled());
+  });
+
+  it('solicitud pendiente muestra el mensaje de espera sin acceso al panel', async () => {
+    obtenerMiSolicitudDuenoMock.mockResolvedValue({ estado: 'PENDIENTE', creadoEn: '2026-01-01T00:00:00Z' });
+
+    const { getByTestId, queryByTestId } = await renderWithProviders(<MyCourtsScreen />);
+
+    await waitFor(() => expect(getByTestId('solicitud-dueno-pendiente')).toBeTruthy());
+    expect(queryByTestId('mis-canchas-registrar')).toBeNull();
+    expect(obtenerMisCanchasMock).not.toHaveBeenCalled();
+  });
+
+  it('solicitud rechazada permite reenviarla', async () => {
+    obtenerMiSolicitudDuenoMock.mockResolvedValue({ estado: 'RECHAZADO', creadoEn: '2026-01-01T00:00:00Z' });
+    enviarSolicitudDuenoMock.mockResolvedValue({ estado: 'PENDIENTE', creadoEn: '2026-01-01T00:00:00Z' });
+
+    const { getByTestId } = await renderWithProviders(<MyCourtsScreen />);
+
+    await waitFor(() => expect(getByTestId('solicitud-dueno-rechazada')).toBeTruthy());
+    await fireEvent.press(getByTestId('solicitud-dueno-rechazada-boton'));
+
+    await waitFor(() => expect(enviarSolicitudDuenoMock).toHaveBeenCalled());
   });
 });

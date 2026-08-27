@@ -5,6 +5,7 @@ import { BookingDetailScreen } from '../bookings/BookingDetailScreen';
 import { MyBookingsScreen } from '../bookings/MyBookingsScreen';
 import { PaymentMethodsScreen } from '../bookings/PaymentMethodsScreen';
 import { PaymentProofsScreen } from '../bookings/PaymentProofsScreen';
+import { useAppHeaderOptions } from '../shared/navigation/headerOptions';
 import { CourtDetailScreen } from './CourtDetailScreen';
 import { CourtFormScreen } from './CourtFormScreen';
 import { CourtsHomeScreen } from './CourtsHomeScreen';
@@ -26,8 +27,9 @@ const Stack = createNativeStackNavigator<CourtsStackParamList>();
  * reserva (bookings) nace desde CourtDetail/MyCourts y vive en el mismo stack en vez de una tab
  * propia (D5 de design.md de add-bookings-core). */
 export function CourtsStack() {
+  const headerOptions = useAppHeaderOptions();
   return (
-    <Stack.Navigator screenOptions={{ headerShown: false }}>
+    <Stack.Navigator screenOptions={{ ...headerOptions, headerShown: false }}>
       <Stack.Screen name="CourtsHome" component={CourtsHomeScreen} />
       <Stack.Screen name="CourtDetail" component={CourtDetailScreen} options={{ headerShown: true, title: 'Cancha' }} />
       <Stack.Screen name="CourtForm" component={CourtFormScreen} options={{ headerShown: true, title: 'Cancha' }} />

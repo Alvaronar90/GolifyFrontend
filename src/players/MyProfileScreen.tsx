@@ -1,68 +1,107 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
-import { useEffect, useRef, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
-import { Avatar, Button, HelperText, SegmentedButtons, Text, TextInput } from 'react-native-paper';
+import { useEffect, useState } from 'react';
+import { Controller, useForm, useWatch } from 'react-hook-form';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { Avatar, HelperText, SegmentedButtons, Text } from 'react-native-paper';
 
+import { UbicacionSelect, type UbicacionValue } from '../locations/components/UbicacionSelect';
 import { ApiError } from '../shared/api/httpClient';
 import { useLogout } from '../identity/hooks/useLogout';
+import { AppButton } from '../shared/components/Button';
+import { AppModal } from '../shared/components/AppModal';
+import { AppTextField } from '../shared/components/Input';
+import { LoadingState } from '../shared/components/LoadingState';
 import { useSessionStore } from '../shared/session/sessionStore';
 import { spacing } from '../shared/theme/theme';
+import { SelectorGeneroJuego, type SelectorGeneroJuegoValue } from './components/SelectorGeneroJuego';
 import { usePlayerMe } from './hooks/usePlayerMe';
 import { usePlayerPhotoUpload } from './hooks/usePlayerPhotoUpload';
 import { useUpdatePlayerMe } from './hooks/useUpdatePlayerMe';
-import type { NivelPreferido } from './api/types';
+import type { GeneroBase, NivelPreferido } from './api/types';
 import type { ProfileStackParamList } from './ProfileStack';
 
 interface FormValues {
   nombre: string;
-  ciudad: string;
-  departamento: string;
+  generoBase: GeneroBase | null;
+  juegaMixto: boolean;
+  departamentoId: number | null;
+  municipioId: number | null;
   nivelPreferido: NivelPreferido | '';
 }
 
-const VALORES_VACIOS: FormValues = { nombre: '', ciudad: '', departamento: '', nivelPreferido: '' };
+const VALORES_VACIOS: FormValues = {
+  nombre: '',
+  generoBase: null,
+  juegaMixto: false,
+  departamentoId: null,
+  municipioId: null,
+  nivelPreferido: '',
+};
 
 /** Pantalla "Mi perfil" (players). Reemplaza al placeholder de identity — el botón de logout se
- * incorpora acá en vez de duplicarse (tasks.md 6.1). */
+ * incorpora acá en vez de duplicarse (tasks.md 6.1). Ubicación y género de juego (tasks.md 3.1-3.2
+ * de integrate-registration-player-onboarding) reusan los mismos componentes que el registro. */
 export function MyProfileScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<ProfileStackParamList, 'MyProfile'>>();
   const rol = useSessionStore((state) => state.sesion?.rol);
+  const setBienvenidaPendiente = useSessionStore((state) => state.setBienvenidaPendiente);
   const perfilQuery = usePlayerMe();
   const actualizar = useUpdatePlayerMe();
   const subirFoto = usePlayerPhotoUpload();
   const logout = useLogout();
 
   const [errorFoto, setErrorFoto] = useState<string | null>(null);
-  const perfilYaCargado = useRef(false);
+  // D3/D4 de design.md: el valor inicial se captura una única vez al montar (inicializador
+  // perezoso, no un efecto) — evita el round-trip de "leer en efecto → setState local" que
+  // dispara un render en cascada evitable.
+  const [bienvenidaVisible, setBienvenidaVisible] = useState(() => useSessionStore.getState().bienvenidaPendiente);
 
   const {
     control,
     handleSubmit,
     reset,
-    formState: { errors },
+    setValue,
+    formState: { errors, isDirty },
   } = useForm<FormValues>({ defaultValues: VALORES_VACIOS });
 
+  const generoBase = useWatch({ control, name: 'generoBase' });
+  const juegaMixto = useWatch({ control, name: 'juegaMixto' });
+  const departamentoId = useWatch({ control, name: 'departamentoId' });
+  const municipioId = useWatch({ control, name: 'municipioId' });
+
+  // Se re-sincroniza mientras el usuario no haya empezado a editar (`isDirty`), en vez de una sola
+  // vez con un ref: tras un registro recién hecho, esta pantalla ya está montada (y ya ejecutó su
+  // primer GET /players/me, todavía vacío) cuando el tercer paso del registro (PUT /players/me,
+  // en RegistroScreen) recién está en curso — su éxito invalida ['players','me'] y trae los datos
+  // reales *después* de este primer render. Con un flag "ya cargado" ese refetch se ignoraba y el
+  // formulario quedaba pegado a los valores vacíos del primer GET para siempre.
   useEffect(() => {
-    if (perfilQuery.data && !perfilYaCargado.current) {
+    if (perfilQuery.data && !isDirty) {
       reset({
         nombre: perfilQuery.data.nombre ?? '',
-        ciudad: perfilQuery.data.ciudad ?? '',
-        departamento: perfilQuery.data.departamento ?? '',
+        generoBase: perfilQuery.data.generoBase ?? null,
+        juegaMixto: perfilQuery.data.juegaMixto ?? false,
+        departamentoId: perfilQuery.data.departamentoId ?? null,
+        municipioId: perfilQuery.data.municipioId ?? null,
         nivelPreferido: perfilQuery.data.nivelPreferido ?? '',
       });
-      perfilYaCargado.current = true;
     }
-  }, [perfilQuery.data, reset]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [perfilQuery.data]);
+
+  // La bienvenida solo aparece tras un registro recién completado (D3/D5 de design.md): el flag
+  // del store ya se capturó arriba (inicializador perezoso) para decidir `bienvenidaVisible`; acá
+  // solo se limpia el flag externo una única vez al montar, sin importar si el tercer paso del
+  // registro (PUT /players/me) ya resolvió — el banner "completa tu perfil" ya cubre ese caso.
+  useEffect(() => {
+    setBienvenidaPendiente(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   if (perfilQuery.isLoading) {
-    return (
-      <View style={styles.centro} testID="perfil-cargando">
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <LoadingState testID="perfil-cargando" />;
   }
 
   const perfilCompletado = !!perfilQuery.data?.nombre;
@@ -71,8 +110,10 @@ export function MyProfileScreen() {
     try {
       await actualizar.mutateAsync({
         nombre: valores.nombre,
-        ciudad: valores.ciudad || undefined,
-        departamento: valores.departamento || undefined,
+        generoBase: valores.generoBase,
+        juegaMixto: valores.juegaMixto,
+        departamentoId: valores.departamentoId,
+        municipioId: valores.municipioId,
         nivelPreferido: valores.nivelPreferido || undefined,
       });
     } catch {
@@ -108,6 +149,24 @@ export function MyProfileScreen() {
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
+      <AppModal visible={bienvenidaVisible} onDismiss={() => setBienvenidaVisible(false)} testID="modal-bienvenida">
+        <View style={styles.contenidoBienvenida}>
+          <Text variant="headlineSmall" style={styles.tituloBienvenida}>
+            ¡Bienvenido a Golify!
+          </Text>
+          <Text variant="bodyMedium" style={styles.mensajeBienvenida}>
+            Tu cuenta ya está lista. Revisá tu perfil y completá los datos que quieras.
+          </Text>
+          <AppButton
+            variant="primary"
+            testID="modal-bienvenida-cerrar"
+            onPress={() => setBienvenidaVisible(false)}
+          >
+            Entendido
+          </AppButton>
+        </View>
+      </AppModal>
+
       <Text variant="headlineSmall" style={styles.titulo}>
         Mi perfil
       </Text>
@@ -124,16 +183,16 @@ export function MyProfileScreen() {
         ) : (
           <Avatar.Icon testID="perfil-foto-placeholder" size={96} icon="account" />
         )}
-        <Button
+        <AppButton
+          variant="outline"
           testID="perfil-cambiar-foto"
-          mode="outlined"
           onPress={elegirYSubirFoto}
           loading={subirFoto.isPending}
           disabled={!perfilCompletado || subirFoto.isPending}
           style={styles.botonFoto}
         >
           Cambiar foto
-        </Button>
+        </AppButton>
         {!perfilCompletado ? (
           <HelperText type="info" visible>
             Guardá tu nombre para poder subir una foto.
@@ -162,44 +221,31 @@ export function MyProfileScreen() {
         name="nombre"
         rules={{ required: true }}
         render={({ field }) => (
-          <View style={styles.campo}>
-            <TextInput
-              testID="perfil-nombre"
-              label="Nombre"
-              value={field.value}
-              onChangeText={field.onChange}
-              error={!!errors.nombre}
-            />
-            <HelperText type="error" visible={!!errors.nombre}>
-              El nombre es obligatorio.
-            </HelperText>
-          </View>
+          <AppTextField
+            testID="perfil-nombre"
+            label="Nombre"
+            value={field.value}
+            onChangeText={field.onChange}
+            error={!!errors.nombre}
+            helperText={errors.nombre ? 'El nombre es obligatorio.' : undefined}
+          />
         )}
       />
 
-      <Controller
-        control={control}
-        name="ciudad"
-        render={({ field }) => (
-          <View style={styles.campo}>
-            <TextInput testID="perfil-ciudad" label="Ciudad" value={field.value} onChangeText={field.onChange} />
-          </View>
-        )}
+      <SelectorGeneroJuego
+        value={{ generoBase, juegaMixto }}
+        onChange={(valor: SelectorGeneroJuegoValue) => {
+          setValue('generoBase', valor.generoBase, { shouldDirty: true });
+          setValue('juegaMixto', valor.juegaMixto, { shouldDirty: true });
+        }}
       />
 
-      <Controller
-        control={control}
-        name="departamento"
-        render={({ field }) => (
-          <View style={styles.campo}>
-            <TextInput
-              testID="perfil-departamento"
-              label="Departamento"
-              value={field.value}
-              onChangeText={field.onChange}
-            />
-          </View>
-        )}
+      <UbicacionSelect
+        value={{ departamentoId, municipioId }}
+        onChange={(valor: UbicacionValue) => {
+          setValue('departamentoId', valor.departamentoId, { shouldDirty: true });
+          setValue('municipioId', valor.municipioId, { shouldDirty: true });
+        }}
       />
 
       <Controller
@@ -226,34 +272,69 @@ export function MyProfileScreen() {
         </Text>
       ) : null}
 
-      <Button
+      <AppButton
+        variant="primary"
         testID="perfil-guardar"
-        mode="contained"
         onPress={onSubmit}
         loading={actualizar.isPending}
         disabled={actualizar.isPending}
         style={styles.boton}
       >
         Guardar
-      </Button>
+      </AppButton>
 
-      <Button testID="perfil-mis-invitaciones" mode="outlined" onPress={() => navigation.navigate('InvitationsInbox')} style={styles.boton}>
+      <AppButton
+        variant="outline"
+        testID="perfil-mis-invitaciones"
+        onPress={() => navigation.navigate('InvitationsInbox')}
+        style={styles.boton}
+      >
         Mis invitaciones
-      </Button>
+      </AppButton>
 
-      <Button testID="perfil-mi-plan" mode="outlined" onPress={() => navigation.navigate('MySubscription')} style={styles.boton}>
+      <AppButton
+        variant="outline"
+        testID="perfil-mi-plan"
+        onPress={() => navigation.navigate('MySubscription')}
+        style={styles.boton}
+      >
         Mi plan
-      </Button>
+      </AppButton>
+
+      <AppButton
+        variant="outline"
+        testID="perfil-cambiar-password"
+        onPress={() => navigation.navigate('ChangePassword')}
+        style={styles.boton}
+      >
+        Cambiar contraseña
+      </AppButton>
 
       {rol === 'ADMIN' ? (
-        <Button testID="perfil-admin-suscripciones" mode="outlined" onPress={() => navigation.navigate('SubscriptionsAdmin')} style={styles.boton}>
+        <AppButton
+          variant="outline"
+          testID="perfil-admin-suscripciones"
+          onPress={() => navigation.navigate('SubscriptionsAdmin')}
+          style={styles.boton}
+        >
           Administrar suscripciones
-        </Button>
+        </AppButton>
       ) : null}
 
-      <Button mode="text" onPress={() => logout.mutate()} loading={logout.isPending} style={styles.boton}>
+      {rol === 'ADMIN' ? (
+        <AppButton
+          variant="outline"
+          testID="perfil-admin-solicitudes-dueno"
+          onPress={() => navigation.navigate('CourtOwnerApplicationsAdmin')}
+          style={styles.boton}
+        >
+          Solicitudes de dueño de cancha
+        </AppButton>
+      ) : null}
+
+      <AppButton variant="ghost" onPress={() => logout.mutate()} loading={logout.isPending} style={styles.boton}>
         Cerrar sesión
-      </Button>
+      </AppButton>
     </ScrollView>
   );
 }
@@ -269,12 +350,6 @@ const styles = StyleSheet.create({
   container: {
     padding: spacing.lg,
     gap: spacing.sm,
-  },
-  centro: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
   },
   titulo: {
     marginBottom: spacing.md,
@@ -300,5 +375,15 @@ const styles = StyleSheet.create({
   },
   boton: {
     marginTop: spacing.sm,
+  },
+  contenidoBienvenida: {
+    padding: spacing.lg,
+    gap: spacing.sm,
+  },
+  tituloBienvenida: {
+    marginBottom: spacing.xs,
+  },
+  mensajeBienvenida: {
+    marginBottom: spacing.md,
   },
 });

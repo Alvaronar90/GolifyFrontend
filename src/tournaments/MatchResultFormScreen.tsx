@@ -1,10 +1,14 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, HelperText, SegmentedButtons, Text, TextInput } from 'react-native-paper';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { HelperText, SegmentedButtons, Text } from 'react-native-paper';
 
 import { ApiError } from '../shared/api/httpClient';
+import { AppButton } from '../shared/components/Button';
+import { AppTextField } from '../shared/components/Input';
+import { EmptyState } from '../shared/components/EmptyState';
+import { LoadingState } from '../shared/components/LoadingState';
 import { spacing } from '../shared/theme/theme';
 import { useRegisterMatchResult } from './hooks/useRegisterMatchResult';
 import { useTournament } from './hooks/useTournament';
@@ -27,30 +31,18 @@ export function MatchResultFormScreen() {
   const [faltaGanador, setFaltaGanador] = useState(false);
 
   if (torneoQuery.isLoading || partidosQuery.isLoading) {
-    return (
-      <View style={styles.centro} testID="resultado-cargando">
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <LoadingState testID="resultado-cargando" />;
   }
 
   if (!torneoQuery.data?.disponible || !torneoQuery.data.torneo) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium">Este torneo no está disponible.</Text>
-      </View>
-    );
+    return <EmptyState message="Este torneo no está disponible." />;
   }
 
   const torneo = torneoQuery.data.torneo;
   const partido = (partidosQuery.data?.items ?? []).find((item) => item.id === params.partidoId);
 
   if (!partido) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium">Este partido no está disponible.</Text>
-      </View>
-    );
+    return <EmptyState message="Este partido no está disponible." />;
   }
 
   const numA = Number(golesA);
@@ -87,8 +79,22 @@ export function MatchResultFormScreen() {
         {partido.equipoANombre ?? 'Equipo A'} vs {partido.equipoBNombre ?? 'Equipo B'}
       </Text>
 
-      <TextInput testID="resultado-goles-a" label={`Goles ${partido.equipoANombre ?? 'equipo A'}`} value={golesA} onChangeText={setGolesA} keyboardType="number-pad" style={styles.campo} />
-      <TextInput testID="resultado-goles-b" label={`Goles ${partido.equipoBNombre ?? 'equipo B'}`} value={golesB} onChangeText={setGolesB} keyboardType="number-pad" style={styles.campo} />
+      <AppTextField
+        testID="resultado-goles-a"
+        label={`Goles ${partido.equipoANombre ?? 'equipo A'}`}
+        value={golesA}
+        onChangeText={setGolesA}
+        keyboardType="number-pad"
+        style={styles.campo}
+      />
+      <AppTextField
+        testID="resultado-goles-b"
+        label={`Goles ${partido.equipoBNombre ?? 'equipo B'}`}
+        value={golesB}
+        onChangeText={setGolesB}
+        keyboardType="number-pad"
+        style={styles.campo}
+      />
 
       {exigeGanador ? (
         <View style={styles.campo}>
@@ -116,9 +122,16 @@ export function MatchResultFormScreen() {
         </Text>
       ) : null}
 
-      <Button testID="resultado-guardar" mode="contained" onPress={onSubmit} loading={registrar.isPending} disabled={registrar.isPending} style={styles.boton}>
+      <AppButton
+        variant="primary"
+        testID="resultado-guardar"
+        onPress={onSubmit}
+        loading={registrar.isPending}
+        disabled={registrar.isPending}
+        style={styles.boton}
+      >
         Guardar
-      </Button>
+      </AppButton>
     </ScrollView>
   );
 }
@@ -137,12 +150,6 @@ const styles = StyleSheet.create({
   container: {
     padding: spacing.lg,
     gap: spacing.sm,
-  },
-  centro: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
   },
   titulo: {
     marginBottom: spacing.md,

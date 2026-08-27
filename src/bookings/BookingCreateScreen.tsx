@@ -1,12 +1,13 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useEffect, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, SegmentedButtons, Text } from 'react-native-paper';
+import { SegmentedButtons, Text } from 'react-native-paper';
 
 import type { CourtsStackParamList } from '../courts/CourtsStack';
+import { CampoFecha } from '../shared/components/CampoFecha';
 import { ApiError } from '../shared/api/httpClient';
+import { AppButton } from '../shared/components/Button';
 import { spacing } from '../shared/theme/theme';
 import { useCourtOccupancy } from './hooks/useCourtOccupancy';
 import { useCreateBooking } from './hooks/useCreateBooking';
@@ -46,7 +47,6 @@ export function BookingCreateScreen() {
     return d;
   });
   const [modalidad, setModalidad] = useState<Modalidad>('INFORMAL');
-  const [mostrarSelector, setMostrarSelector] = useState<'fecha' | 'inicio' | 'fin' | null>(null);
 
   const ocupacion = useCourtOccupancy(canchaId, aFechaIso(fecha));
   const { key: idempotencyKey, regenerate: regenerarClave } = useIdempotencyKey();
@@ -78,9 +78,15 @@ export function BookingCreateScreen() {
   return (
     <ScrollView contentContainerStyle={styles.container}>
       <Text variant="titleMedium">Fecha</Text>
-      <Button testID="reserva-fecha" mode="outlined" onPress={() => setMostrarSelector('fecha')} style={styles.campo}>
-        {fecha.toLocaleDateString()}
-      </Button>
+      <CampoFecha
+        testID="reserva-fecha"
+        modo="date"
+        valor={fecha}
+        onCambiar={setFecha}
+        etiquetaVacia="Seleccionar fecha"
+        minimumDate={new Date()}
+        style={styles.campo}
+      />
 
       <Text variant="titleMedium">Franjas ocupadas ese día</Text>
       {ocupacion.isLoading ? (
@@ -103,51 +109,9 @@ export function BookingCreateScreen() {
 
       <Text variant="titleMedium">Horario</Text>
       <View style={styles.filaHoras}>
-        <Button testID="reserva-hora-inicio" mode="outlined" onPress={() => setMostrarSelector('inicio')}>
-          Desde {formatoHora(horaInicio)}
-        </Button>
-        <Button testID="reserva-hora-fin" mode="outlined" onPress={() => setMostrarSelector('fin')}>
-          Hasta {formatoHora(horaFin)}
-        </Button>
+        <CampoFecha testID="reserva-hora-inicio" modo="time" valor={horaInicio} onCambiar={setHoraInicio} etiquetaVacia="Desde" prefijo="Desde" />
+        <CampoFecha testID="reserva-hora-fin" modo="time" valor={horaFin} onCambiar={setHoraFin} etiquetaVacia="Hasta" prefijo="Hasta" />
       </View>
-
-      {mostrarSelector === 'fecha' ? (
-        <DateTimePicker
-          value={fecha}
-          mode="date"
-          minimumDate={new Date()}
-          onChange={(_evento, seleccion) => {
-            setMostrarSelector(null);
-            if (seleccion) {
-              setFecha(seleccion);
-            }
-          }}
-        />
-      ) : null}
-      {mostrarSelector === 'inicio' ? (
-        <DateTimePicker
-          value={horaInicio}
-          mode="time"
-          onChange={(_evento, seleccion) => {
-            setMostrarSelector(null);
-            if (seleccion) {
-              setHoraInicio(seleccion);
-            }
-          }}
-        />
-      ) : null}
-      {mostrarSelector === 'fin' ? (
-        <DateTimePicker
-          value={horaFin}
-          mode="time"
-          onChange={(_evento, seleccion) => {
-            setMostrarSelector(null);
-            if (seleccion) {
-              setHoraFin(seleccion);
-            }
-          }}
-        />
-      ) : null}
 
       <Text variant="titleMedium">Modalidad</Text>
       <SegmentedButtons
@@ -171,16 +135,16 @@ export function BookingCreateScreen() {
         </Text>
       ) : null}
 
-      <Button
+      <AppButton
+        variant="primary"
         testID="reserva-guardar"
-        mode="contained"
         onPress={onSubmit}
         loading={crear.isPending}
         disabled={crear.isPending}
         style={styles.boton}
       >
         Reservar
-      </Button>
+      </AppButton>
     </ScrollView>
   );
 }

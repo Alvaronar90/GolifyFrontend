@@ -1,13 +1,17 @@
 import { NavigationProp, ParamListBase, RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
-import { Avatar, Button, Text } from 'react-native-paper';
+import { FlatList, StyleSheet, View } from 'react-native';
+import { Avatar, Text } from 'react-native-paper';
 
 import { useConfirmOrganizerAttendance } from '../attendance/hooks/useConfirmOrganizerAttendance';
 import { useConfirmOwnAttendance } from '../attendance/hooks/useConfirmOwnAttendance';
 import { useMatchAttendance } from '../attendance/hooks/useMatchAttendance';
 import type { AttendanceRecord } from '../attendance/api/types';
 import { ApiError } from '../shared/api/httpClient';
+import { AppButton } from '../shared/components/Button';
+import { EmptyState } from '../shared/components/EmptyState';
+import { ErrorState } from '../shared/components/ErrorState';
+import { LoadingState } from '../shared/components/LoadingState';
 import { useSessionStore } from '../shared/session/sessionStore';
 import { spacing } from '../shared/theme/theme';
 import { useCancelMatch } from './hooks/useCancelMatch';
@@ -54,32 +58,15 @@ export function MatchDetailScreen() {
   const [conflictosChecklist, setConflictosChecklist] = useState<string[]>([]);
 
   if (encuentroQuery.isLoading) {
-    return (
-      <View style={styles.centro} testID="encuentro-cargando">
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <LoadingState testID="encuentro-cargando" />;
   }
 
   if (encuentroQuery.isError) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium" style={styles.mensaje}>
-          No se pudo conectar con el servidor.
-        </Text>
-        <Button mode="contained" onPress={() => encuentroQuery.refetch()}>
-          Reintentar
-        </Button>
-      </View>
-    );
+    return <ErrorState onRetry={() => encuentroQuery.refetch()} />;
   }
 
   if (!encuentroQuery.data?.disponible || !encuentroQuery.data.encuentro) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium">Este encuentro no está disponible.</Text>
-      </View>
-    );
+    return <EmptyState message="Este encuentro no está disponible." />;
   }
 
   const encuentro = encuentroQuery.data.encuentro;
@@ -176,20 +163,20 @@ export function MatchDetailScreen() {
         ) : (
           <Avatar.Icon size={40} icon="account" />
         )}
-        <Button mode="text" onPress={() => verPerfil(encuentro.organizadorId)}>
+        <AppButton variant="ghost" onPress={() => verPerfil(encuentro.organizadorId)}>
           {encuentro.organizadorNombre ?? 'Organizador'}
-        </Button>
+        </AppButton>
       </View>
 
       {puedeConvocar ? (
-        <Button
+        <AppButton
+          variant="outline"
           testID="encuentro-convocar"
-          mode="outlined"
           onPress={() => navigation.navigate('SentInvitations', { encuentroId: encuentro.id })}
           style={styles.boton}
         >
           Convocar jugadores
-        </Button>
+        </AppButton>
       ) : null}
 
       <Text variant="titleMedium">Participantes</Text>
@@ -200,9 +187,9 @@ export function MatchDetailScreen() {
           const registro = registrosAsistencia.find((r) => r.usuarioId === item.usuarioId);
           return (
             <View style={styles.filaParticipante} testID={`participante-${item.usuarioId}`}>
-              <Button mode="text" onPress={() => verPerfil(item.usuarioId)}>
+              <AppButton variant="ghost" onPress={() => verPerfil(item.usuarioId)}>
                 {item.nombre ?? 'Jugador sin perfil completado'}
-              </Button>
+              </AppButton>
               {realizado && registro ? (
                 <Text variant="bodySmall" testID={`participante-${item.usuarioId}-asistencia`}>
                   {ETIQUETA_ESTADO_ASISTENCIA[registro.estadoFinal] ?? registro.estadoFinal}
@@ -215,18 +202,9 @@ export function MatchDetailScreen() {
 
       {realizado ? (
         asistenciaQuery.isLoading ? (
-          <View style={styles.centro} testID="asistencia-cargando">
-            <ActivityIndicator size="large" />
-          </View>
+          <LoadingState testID="asistencia-cargando" />
         ) : asistenciaQuery.isError ? (
-          <View style={styles.centro}>
-            <Text variant="bodyMedium" style={styles.mensaje}>
-              No se pudo conectar con el servidor.
-            </Text>
-            <Button mode="contained" onPress={() => asistenciaQuery.refetch()}>
-              Reintentar
-            </Button>
-          </View>
+          <ErrorState onRetry={() => asistenciaQuery.refetch()} />
         ) : (
           <View style={styles.seccionAsistencia}>
             <Text variant="titleMedium">Asistencia</Text>
@@ -241,12 +219,24 @@ export function MatchDetailScreen() {
 
             {!esOrganizador && miRegistro && miRegistro.confirmadoJugador === null && miRegistro.estadoFinal === 'PENDIENTE' ? (
               <View style={styles.filaBotones}>
-                <Button testID="asistencia-confirmar-si" mode="contained" onPress={() => confirmarPropia.mutate(true)} loading={confirmarPropia.isPending} disabled={confirmarPropia.isPending}>
+                <AppButton
+                  variant="primary"
+                  testID="asistencia-confirmar-si"
+                  onPress={() => confirmarPropia.mutate(true)}
+                  loading={confirmarPropia.isPending}
+                  disabled={confirmarPropia.isPending}
+                >
                   Asistí
-                </Button>
-                <Button testID="asistencia-confirmar-no" onPress={() => confirmarPropia.mutate(false)} loading={confirmarPropia.isPending} disabled={confirmarPropia.isPending}>
+                </AppButton>
+                <AppButton
+                  variant="ghost"
+                  testID="asistencia-confirmar-no"
+                  onPress={() => confirmarPropia.mutate(false)}
+                  loading={confirmarPropia.isPending}
+                  disabled={confirmarPropia.isPending}
+                >
                   No asistí
-                </Button>
+                </AppButton>
               </View>
             ) : !esOrganizador && miRegistro ? (
               <Text variant="bodyMedium" testID="asistencia-mi-estado">
@@ -272,20 +262,20 @@ export function MatchDetailScreen() {
                         <Text variant="bodySmall">{ETIQUETA_ESTADO_ASISTENCIA[registro.estadoFinal] ?? registro.estadoFinal}</Text>
                       ) : (
                         <View style={styles.filaBotones}>
-                          <Button
+                          <AppButton
+                            variant={seleccionActual === true ? 'primary' : 'outline'}
                             testID={`asistencia-checklist-${registro.usuarioId}-si`}
-                            mode={seleccionActual === true ? 'contained' : 'outlined'}
                             onPress={() => alternarChecklist(registro.usuarioId, true)}
                           >
                             Asistió
-                          </Button>
-                          <Button
+                          </AppButton>
+                          <AppButton
+                            variant={seleccionActual === false ? 'primary' : 'outline'}
                             testID={`asistencia-checklist-${registro.usuarioId}-no`}
-                            mode={seleccionActual === false ? 'contained' : 'outlined'}
                             onPress={() => alternarChecklist(registro.usuarioId, false)}
                           >
                             No asistió
-                          </Button>
+                          </AppButton>
                         </View>
                       )}
                       {tuvoConflicto ? (
@@ -296,16 +286,16 @@ export function MatchDetailScreen() {
                     </View>
                   );
                 })}
-                <Button
+                <AppButton
+                  variant="primary"
                   testID="asistencia-checklist-guardar"
-                  mode="contained"
                   onPress={guardarChecklist}
                   loading={confirmarOrganizador.isPending}
                   disabled={confirmarOrganizador.isPending || Object.keys(seleccionChecklist).length === 0}
                   style={styles.boton}
                 >
                   Guardar asistencia
-                </Button>
+                </AppButton>
               </View>
             ) : null}
           </View>
@@ -319,15 +309,29 @@ export function MatchDetailScreen() {
       )}
 
       {puedeUnirse ? (
-        <Button testID="encuentro-unirse" mode="contained" onPress={() => unirse.mutate()} loading={unirse.isPending} disabled={unirse.isPending} style={styles.boton}>
+        <AppButton
+          variant="primary"
+          testID="encuentro-unirse"
+          onPress={() => unirse.mutate()}
+          loading={unirse.isPending}
+          disabled={unirse.isPending}
+          style={styles.boton}
+        >
           Unirse
-        </Button>
+        </AppButton>
       ) : null}
 
       {puedeSalir ? (
-        <Button testID="encuentro-salir" mode="outlined" onPress={() => salir.mutate()} loading={salir.isPending} disabled={salir.isPending} style={styles.boton}>
+        <AppButton
+          variant="outline"
+          testID="encuentro-salir"
+          onPress={() => salir.mutate()}
+          loading={salir.isPending}
+          disabled={salir.isPending}
+          style={styles.boton}
+        >
           Salir
-        </Button>
+        </AppButton>
       ) : null}
 
       {cancelar.isError ? (
@@ -342,9 +346,9 @@ export function MatchDetailScreen() {
             <Text variant="bodyMedium">¿Confirmás que querés cancelar este encuentro?</Text>
             {encuentro.reservaId ? (
               <>
-                <Button testID="encuentro-cancelar-reserva-tambien" onPress={alternarCancelarReserva}>
+                <AppButton variant="ghost" testID="encuentro-cancelar-reserva-tambien" onPress={alternarCancelarReserva}>
                   {cancelarReservaTambien ? 'Cancelar también la reserva: Sí' : 'Cancelar también la reserva: No'}
-                </Button>
+                </AppButton>
                 {cancelarReservaTambien && seríaTardia ? (
                   <Text variant="bodyMedium" style={styles.aviso}>
                     Faltan menos de 2 horas para el inicio: la cancelación de la reserva se marcará como tardía.
@@ -353,22 +357,24 @@ export function MatchDetailScreen() {
               </>
             ) : null}
             <View style={styles.filaBotones}>
-              <Button onPress={() => setConfirmandoCancelacion(false)}>Volver</Button>
-              <Button
+              <AppButton variant="ghost" onPress={() => setConfirmandoCancelacion(false)}>
+                Volver
+              </AppButton>
+              <AppButton
+                variant="danger"
                 testID="encuentro-confirmar-cancelacion-boton"
-                mode="contained"
                 onPress={confirmarCancelacion}
                 loading={cancelar.isPending}
                 disabled={cancelar.isPending}
               >
                 Confirmar cancelación
-              </Button>
+              </AppButton>
             </View>
           </View>
         ) : (
-          <Button testID="encuentro-cancelar" mode="outlined" onPress={iniciarCancelacion} style={styles.boton}>
+          <AppButton variant="outline" testID="encuentro-cancelar" onPress={iniciarCancelacion} style={styles.boton}>
             Cancelar encuentro
-          </Button>
+          </AppButton>
         )
       ) : null}
     </View>
@@ -405,12 +411,6 @@ const styles = StyleSheet.create({
     padding: spacing.lg,
     gap: spacing.xs,
   },
-  centro: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
-  },
   organizador: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -446,10 +446,6 @@ const styles = StyleSheet.create({
   },
   mensajeError: {
     marginBottom: spacing.sm,
-  },
-  mensaje: {
-    marginBottom: spacing.md,
-    textAlign: 'center',
   },
   boton: {
     marginTop: spacing.md,

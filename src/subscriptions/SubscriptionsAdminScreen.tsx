@@ -1,8 +1,11 @@
 import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, View } from 'react-native';
-import { Button, Text, TextInput } from 'react-native-paper';
+import { StyleSheet, View } from 'react-native';
+import { Text } from 'react-native-paper';
 
 import { ApiError } from '../shared/api/httpClient';
+import { AppButton } from '../shared/components/Button';
+import { AppTextField } from '../shared/components/Input';
+import { LoadingState } from '../shared/components/LoadingState';
 import { spacing } from '../shared/theme/theme';
 import { useActivatePremium } from './hooks/useActivatePremium';
 import { useRevokePremium } from './hooks/useRevokePremium';
@@ -22,7 +25,7 @@ export function SubscriptionsAdminScreen() {
     <View style={styles.container}>
       <Text variant="headlineSmall">Administrar suscripciones</Text>
 
-      <TextInput
+      <AppTextField
         testID="admin-usuario-id"
         label="ID del usuario"
         value={usuarioIdInput}
@@ -30,15 +33,18 @@ export function SubscriptionsAdminScreen() {
         autoCapitalize="none"
         style={styles.campo}
       />
-      <Button testID="admin-buscar" mode="contained" onPress={() => setUsuarioIdBuscado(usuarioIdInput)} style={styles.campo}>
+      <AppButton
+        variant="primary"
+        testID="admin-buscar"
+        onPress={() => setUsuarioIdBuscado(usuarioIdInput)}
+        style={styles.campo}
+      >
         Buscar
-      </Button>
+      </AppButton>
 
       {usuarioIdBuscado ? (
         suscripcion.isLoading ? (
-          <View style={styles.centro} testID="admin-cargando">
-            <ActivityIndicator size="large" />
-          </View>
+          <LoadingState testID="admin-cargando" />
         ) : suscripcion.isError ? (
           <Text variant="bodyMedium" style={styles.mensajeError}>
             {mensajeErrorBusqueda(suscripcion.error)}
@@ -59,13 +65,25 @@ export function SubscriptionsAdminScreen() {
             ) : null}
 
             {suscripcion.data!.tienePremium ? (
-              <Button testID="admin-revocar" mode="outlined" onPress={() => revocar.mutate()} loading={revocar.isPending} disabled={revocar.isPending}>
+              <AppButton
+                variant="danger"
+                testID="admin-revocar"
+                onPress={() => revocar.mutate()}
+                loading={revocar.isPending}
+                disabled={revocar.isPending}
+              >
                 Revocar Premium
-              </Button>
+              </AppButton>
             ) : (
-              <Button testID="admin-activar" mode="contained" onPress={() => activar.mutate()} loading={activar.isPending} disabled={activar.isPending}>
+              <AppButton
+                variant="primary"
+                testID="admin-activar"
+                onPress={() => activar.mutate()}
+                loading={activar.isPending}
+                disabled={activar.isPending}
+              >
                 Activar Premium
-              </Button>
+              </AppButton>
             )}
           </View>
         )
@@ -98,11 +116,6 @@ function mensajeErrorRevocar(error: unknown): string {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: spacing.lg,
-  },
-  centro: {
-    alignItems: 'center',
-    justifyContent: 'center',
     padding: spacing.lg,
   },
   campo: {

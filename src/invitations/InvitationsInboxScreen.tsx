@@ -1,10 +1,15 @@
 import { NavigationProp, ParamListBase, useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
-import { Avatar, Button, Card, SegmentedButtons, Text } from 'react-native-paper';
+import { FlatList, StyleSheet, View } from 'react-native';
+import { Avatar, SegmentedButtons, Text } from 'react-native-paper';
 
 import { useMyTeams } from '../teams/hooks/useMyTeams';
 import { ApiError } from '../shared/api/httpClient';
+import { AppButton } from '../shared/components/Button';
+import { AppCard } from '../shared/components/Card';
+import { EmptyState } from '../shared/components/EmptyState';
+import { ErrorState } from '../shared/components/ErrorState';
+import { LoadingState } from '../shared/components/LoadingState';
 import { spacing } from '../shared/theme/theme';
 import { useAcceptInvitation } from './hooks/useAcceptInvitation';
 import { useInvitationsInbox } from './hooks/useInvitationsInbox';
@@ -94,33 +99,25 @@ export function InvitationsInboxScreen() {
       )}
 
       {bandeja.isLoading ? (
-        <View style={styles.centro} testID="invitaciones-cargando">
-          <ActivityIndicator size="large" />
-        </View>
+        <LoadingState testID="invitaciones-cargando" />
       ) : bandeja.isError ? (
-        <View style={styles.centro}>
-          <Text variant="bodyMedium" style={styles.mensaje}>
-            No se pudo conectar con el servidor.
-          </Text>
-          <Button mode="contained" onPress={() => bandeja.refetch()}>
-            Reintentar
-          </Button>
-        </View>
+        <ErrorState onRetry={() => bandeja.refetch()} />
       ) : invitaciones.length === 0 ? (
-        <View style={styles.centro} testID="invitaciones-vacio">
-          <Text variant="bodyMedium">No tenés invitaciones {filtro === 'TODOS' ? '' : 'en este estado'}.</Text>
-        </View>
+        <EmptyState
+          testID="invitaciones-vacio"
+          message={`No tenés invitaciones ${filtro === 'TODOS' ? '' : 'en este estado'}.`}
+        />
       ) : (
         <FlatList
           data={invitaciones}
           keyExtractor={(invitacion) => invitacion.id}
           renderItem={({ item }: { item: Invitation }) => (
-            <Card testID={`invitacion-${item.id}`} style={styles.tarjeta}>
+            <AppCard testID={`invitacion-${item.id}`} style={styles.tarjeta}>
               <View style={styles.filaEmisor}>
                 {item.emisorFotoUrl ? <Avatar.Image size={40} source={{ uri: item.emisorFotoUrl }} /> : <Avatar.Icon size={40} icon="account" />}
-                <Button mode="text" onPress={() => verPerfil(item.emisorId)}>
+                <AppButton variant="ghost" onPress={() => verPerfil(item.emisorId)}>
                   {item.emisorNombre ?? 'Jugador sin perfil completado'}
-                </Button>
+                </AppButton>
               </View>
               <Text variant="bodySmall" style={styles.estado}>
                 {item.estado}
@@ -133,41 +130,61 @@ export function InvitationsInboxScreen() {
                     <Text variant="bodySmall">No capitaneás ningún equipo activo.</Text>
                   ) : (
                     equiposPropiosActivos.map((mi) => (
-                      <Button key={mi.equipo.id} testID={`invitacion-equipo-${item.id}-${mi.equipo.id}`} onPress={() => confirmarAceptacionTorneo(item.id, mi.equipo.id)}>
+                      <AppButton
+                        variant="ghost"
+                        key={mi.equipo.id}
+                        testID={`invitacion-equipo-${item.id}-${mi.equipo.id}`}
+                        onPress={() => confirmarAceptacionTorneo(item.id, mi.equipo.id)}
+                      >
                         {mi.equipo.nombre}
-                      </Button>
+                      </AppButton>
                     ))
                   )}
-                  <Button onPress={() => setAceptandoTorneoId(null)}>Cancelar</Button>
+                  <AppButton variant="ghost" onPress={() => setAceptandoTorneoId(null)}>
+                    Cancelar
+                  </AppButton>
                 </View>
               ) : null}
 
-              <Card.Actions>
-                <Button onPress={() => irAlObjetivo(item)}>{etiquetaObjetivo(item.tipoObjetivo)}</Button>
+              <AppCard.Actions>
+                <AppButton variant="ghost" onPress={() => irAlObjetivo(item)}>
+                  {etiquetaObjetivo(item.tipoObjetivo)}
+                </AppButton>
                 {item.estado === 'PENDIENTE' ? (
                   <>
-                    <Button testID={`invitacion-rechazar-${item.id}`} onPress={() => rechazar.mutate(item.id)} loading={rechazar.isPending} disabled={rechazar.isPending || aceptar.isPending}>
+                    <AppButton
+                      variant="danger"
+                      testID={`invitacion-rechazar-${item.id}`}
+                      onPress={() => rechazar.mutate(item.id)}
+                      loading={rechazar.isPending}
+                      disabled={rechazar.isPending || aceptar.isPending}
+                    >
                       Rechazar
-                    </Button>
-                    <Button
+                    </AppButton>
+                    <AppButton
+                      variant="primary"
                       testID={`invitacion-aceptar-${item.id}`}
-                      mode="contained"
                       onPress={() => iniciarAceptacion(item)}
                       loading={aceptar.isPending}
                       disabled={aceptar.isPending || rechazar.isPending}
                     >
                       Aceptar
-                    </Button>
+                    </AppButton>
                   </>
                 ) : null}
-              </Card.Actions>
-            </Card>
+              </AppCard.Actions>
+            </AppCard>
           )}
           ListFooterComponent={
             bandeja.hasNextPage ? (
-              <Button testID="invitaciones-cargar-mas" mode="outlined" onPress={() => bandeja.fetchNextPage()} loading={bandeja.isFetchingNextPage}>
+              <AppButton
+                variant="outline"
+                testID="invitaciones-cargar-mas"
+                onPress={() => bandeja.fetchNextPage()}
+                loading={bandeja.isFetchingNextPage}
+              >
                 Cargar más
-              </Button>
+              </AppButton>
             ) : null
           }
         />
@@ -199,12 +216,6 @@ const styles = StyleSheet.create({
   filtro: {
     marginBottom: spacing.md,
   },
-  centro: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
-  },
   tarjeta: {
     marginBottom: spacing.sm,
   },
@@ -223,9 +234,5 @@ const styles = StyleSheet.create({
   },
   mensajeError: {
     marginBottom: spacing.sm,
-  },
-  mensaje: {
-    marginBottom: spacing.md,
-    textAlign: 'center',
   },
 });

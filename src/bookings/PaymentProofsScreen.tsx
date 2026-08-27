@@ -1,9 +1,14 @@
 import { RouteProp, useRoute } from '@react-navigation/native';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
-import { Avatar, Button, Card, Text } from 'react-native-paper';
+import { FlatList, StyleSheet, View } from 'react-native';
+import { Avatar, Text } from 'react-native-paper';
 
 import type { CourtsStackParamList } from '../courts/CourtsStack';
 import { ApiError } from '../shared/api/httpClient';
+import { AppButton } from '../shared/components/Button';
+import { AppCard } from '../shared/components/Card';
+import { EmptyState } from '../shared/components/EmptyState';
+import { ErrorState } from '../shared/components/ErrorState';
+import { LoadingState } from '../shared/components/LoadingState';
 import { spacing } from '../shared/theme/theme';
 import { useConfirmPaymentProof } from './hooks/useConfirmPaymentProof';
 import { usePaymentProofs } from './hooks/usePaymentProofs';
@@ -18,24 +23,11 @@ export function PaymentProofsScreen() {
   const rechazar = useRejectPaymentProof(params.canchaId);
 
   if (comprobantes.isLoading) {
-    return (
-      <View style={styles.centro} testID="comprobantes-cargando">
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <LoadingState testID="comprobantes-cargando" />;
   }
 
   if (comprobantes.isError) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium" style={styles.mensaje}>
-          No se pudo conectar con el servidor.
-        </Text>
-        <Button mode="contained" onPress={() => comprobantes.refetch()}>
-          Reintentar
-        </Button>
-      </View>
-    );
+    return <ErrorState onRetry={() => comprobantes.refetch()} />;
   }
 
   const items = comprobantes.data?.items ?? [];
@@ -61,11 +53,7 @@ export function PaymentProofsScreen() {
   }
 
   if (items.length === 0) {
-    return (
-      <View style={styles.centro} testID="comprobantes-vacio">
-        <Text variant="bodyMedium">No hay comprobantes pendientes.</Text>
-      </View>
-    );
+    return <EmptyState testID="comprobantes-vacio" message="No hay comprobantes pendientes." />;
   }
 
   return (
@@ -79,8 +67,8 @@ export function PaymentProofsScreen() {
         data={items}
         keyExtractor={(comprobante) => comprobante.id}
         renderItem={({ item }: { item: PaymentProof }) => (
-          <Card testID={`comprobante-${item.id}`} style={styles.tarjeta}>
-            <Card.Title
+          <AppCard testID={`comprobante-${item.id}`} style={styles.tarjeta}>
+            <AppCard.Title
               title={item.titularNombre ?? 'Jugador sin perfil completado'}
               subtitle={`${item.medioPago}: ${item.referencia}`}
               left={(props) =>
@@ -91,26 +79,27 @@ export function PaymentProofsScreen() {
                 )
               }
             />
-            <Card.Actions>
-              <Button
+            <AppCard.Actions>
+              <AppButton
+                variant="danger"
                 testID={`comprobante-rechazar-${item.id}`}
                 onPress={() => rechazarComprobante(item.id)}
                 loading={rechazar.isPending}
                 disabled={rechazar.isPending || confirmar.isPending}
               >
                 Rechazar
-              </Button>
-              <Button
+              </AppButton>
+              <AppButton
+                variant="primary"
                 testID={`comprobante-confirmar-${item.id}`}
-                mode="contained"
                 onPress={() => confirmarComprobante(item.id)}
                 loading={confirmar.isPending}
                 disabled={confirmar.isPending || rechazar.isPending}
               >
                 Confirmar
-              </Button>
-            </Card.Actions>
-          </Card>
+              </AppButton>
+            </AppCard.Actions>
+          </AppCard>
         )}
       />
     </View>
@@ -129,20 +118,10 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: spacing.lg,
   },
-  centro: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
-  },
   tarjeta: {
     marginBottom: spacing.sm,
   },
   mensajeError: {
     marginBottom: spacing.sm,
-  },
-  mensaje: {
-    marginBottom: spacing.md,
-    textAlign: 'center',
   },
 });

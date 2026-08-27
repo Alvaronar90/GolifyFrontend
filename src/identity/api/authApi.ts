@@ -1,6 +1,14 @@
 import { apiFetch } from '../../shared/api/httpClient';
 import { useSessionStore } from '../../shared/session/sessionStore';
-import type { LoginRequest, RegistroRequest, TokensResponse, UsuarioResponse } from './types';
+import type {
+  ChangePasswordRequest,
+  ForgotPasswordRequest,
+  LoginRequest,
+  RegistroRequest,
+  ResetPasswordRequest,
+  TokensResponse,
+  UsuarioResponse,
+} from './types';
 
 export function registrar(datos: RegistroRequest): Promise<UsuarioResponse> {
   return apiFetch<UsuarioResponse>('/auth/register', {
@@ -34,4 +42,26 @@ export function logout(): Promise<void> {
 
 export function obtenerMe(): Promise<UsuarioResponse> {
   return apiFetch<UsuarioResponse>('/me');
+}
+
+export function forgotPassword(datos: ForgotPasswordRequest): Promise<void> {
+  return apiFetch<void>('/auth/forgot-password', {
+    method: 'POST',
+    body: JSON.stringify(datos),
+  });
+}
+
+export function resetPassword(datos: ResetPasswordRequest): Promise<void> {
+  return apiFetch<void>('/auth/reset-password', {
+    method: 'POST',
+    body: JSON.stringify(datos),
+  });
+}
+
+/** Requiere sesión — apiFetch ya agrega el Bearer automáticamente. */
+export function changePassword(datos: ChangePasswordRequest): Promise<void> {
+  return apiFetch<void>('/auth/change-password', {
+    method: 'POST',
+    body: JSON.stringify(datos),
+  });
 }

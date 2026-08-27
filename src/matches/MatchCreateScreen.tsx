@@ -1,12 +1,14 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import DateTimePicker from '@react-native-community/datetimepicker';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { Button, HelperText, SegmentedButtons, Text, TextInput } from 'react-native-paper';
+import { SegmentedButtons, Text } from 'react-native-paper';
 
+import { CampoFecha } from '../shared/components/CampoFecha';
 import { ApiError } from '../shared/api/httpClient';
+import { AppButton } from '../shared/components/Button';
+import { AppTextField } from '../shared/components/Input';
 import { spacing } from '../shared/theme/theme';
 import { useCreateMatch } from './hooks/useCreateMatch';
 import type { Nivel } from './api/types';
@@ -37,8 +39,6 @@ export function MatchCreateScreen() {
     d.setHours(d.getHours() + 2, 0, 0, 0);
     return d;
   });
-  const [mostrarSelector, setMostrarSelector] = useState<'fecha' | 'inicio' | 'fin' | null>(null);
-
   const crear = useCreateMatch();
 
   const {
@@ -88,12 +88,14 @@ export function MatchCreateScreen() {
         name="titulo"
         rules={{ required: true }}
         render={({ field }) => (
-          <View style={styles.campo}>
-            <TextInput testID="encuentro-titulo" label="Título" value={field.value} onChangeText={field.onChange} error={!!errors.titulo} />
-            <HelperText type="error" visible={!!errors.titulo}>
-              El título es obligatorio.
-            </HelperText>
-          </View>
+          <AppTextField
+            testID="encuentro-titulo"
+            label="Título"
+            value={field.value}
+            onChangeText={field.onChange}
+            error={!!errors.titulo}
+            helperText={errors.titulo ? 'El título es obligatorio.' : undefined}
+          />
         )}
       />
 
@@ -101,9 +103,13 @@ export function MatchCreateScreen() {
         control={control}
         name="descripcion"
         render={({ field }) => (
-          <View style={styles.campo}>
-            <TextInput testID="encuentro-descripcion" label="Descripción (opcional)" value={field.value} onChangeText={field.onChange} multiline />
-          </View>
+          <AppTextField
+            testID="encuentro-descripcion"
+            label="Descripción (opcional)"
+            value={field.value}
+            onChangeText={field.onChange}
+            multiline
+          />
         )}
       />
 
@@ -130,73 +136,41 @@ export function MatchCreateScreen() {
         name="cupoMaximo"
         rules={{ required: true, validate: cupoInvalido }}
         render={({ field }) => (
-          <View style={styles.campo}>
-            <TextInput
-              testID="encuentro-cupo"
-              label="Cupo máximo"
-              value={field.value}
-              onChangeText={field.onChange}
-              keyboardType="number-pad"
-              error={!!errors.cupoMaximo}
-            />
-            <HelperText type="error" visible={!!errors.cupoMaximo}>
-              El cupo máximo debe ser un número entero de al menos 2.
-            </HelperText>
-          </View>
+          <AppTextField
+            testID="encuentro-cupo"
+            label="Cupo máximo"
+            value={field.value}
+            onChangeText={field.onChange}
+            keyboardType="number-pad"
+            error={!!errors.cupoMaximo}
+            helperText={errors.cupoMaximo ? 'El cupo máximo debe ser un número entero de al menos 2.' : undefined}
+          />
         )}
       />
 
       {!reservaId ? (
         <>
           <Text variant="titleMedium">Fecha y horario</Text>
-          <Button testID="encuentro-fecha" mode="outlined" onPress={() => setMostrarSelector('fecha')} style={styles.campo}>
-            {fecha.toLocaleDateString()}
-          </Button>
+          <CampoFecha
+            testID="encuentro-fecha"
+            modo="date"
+            valor={fecha}
+            onCambiar={setFecha}
+            etiquetaVacia="Seleccionar fecha"
+            minimumDate={new Date()}
+            style={styles.campo}
+          />
           <View style={styles.filaHoras}>
-            <Button testID="encuentro-hora-inicio" mode="outlined" onPress={() => setMostrarSelector('inicio')}>
-              Desde {horaInicio.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-            </Button>
-            <Button testID="encuentro-hora-fin" mode="outlined" onPress={() => setMostrarSelector('fin')}>
-              Hasta {horaFin.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-            </Button>
+            <CampoFecha
+              testID="encuentro-hora-inicio"
+              modo="time"
+              valor={horaInicio}
+              onCambiar={setHoraInicio}
+              etiquetaVacia="Desde"
+              prefijo="Desde"
+            />
+            <CampoFecha testID="encuentro-hora-fin" modo="time" valor={horaFin} onCambiar={setHoraFin} etiquetaVacia="Hasta" prefijo="Hasta" />
           </View>
-          {mostrarSelector === 'fecha' ? (
-            <DateTimePicker
-              value={fecha}
-              mode="date"
-              minimumDate={new Date()}
-              onChange={(_evento, seleccion) => {
-                setMostrarSelector(null);
-                if (seleccion) {
-                  setFecha(seleccion);
-                }
-              }}
-            />
-          ) : null}
-          {mostrarSelector === 'inicio' ? (
-            <DateTimePicker
-              value={horaInicio}
-              mode="time"
-              onChange={(_evento, seleccion) => {
-                setMostrarSelector(null);
-                if (seleccion) {
-                  setHoraInicio(seleccion);
-                }
-              }}
-            />
-          ) : null}
-          {mostrarSelector === 'fin' ? (
-            <DateTimePicker
-              value={horaFin}
-              mode="time"
-              onChange={(_evento, seleccion) => {
-                setMostrarSelector(null);
-                if (seleccion) {
-                  setHoraFin(seleccion);
-                }
-              }}
-            />
-          ) : null}
         </>
       ) : null}
 
@@ -206,9 +180,16 @@ export function MatchCreateScreen() {
         </Text>
       ) : null}
 
-      <Button testID="encuentro-guardar" mode="contained" onPress={onSubmit} loading={crear.isPending} disabled={crear.isPending} style={styles.boton}>
+      <AppButton
+        variant="primary"
+        testID="encuentro-guardar"
+        onPress={onSubmit}
+        loading={crear.isPending}
+        disabled={crear.isPending}
+        style={styles.boton}
+      >
         Crear encuentro
-      </Button>
+      </AppButton>
     </ScrollView>
   );
 }

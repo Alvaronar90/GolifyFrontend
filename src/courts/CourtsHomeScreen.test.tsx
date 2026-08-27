@@ -2,10 +2,12 @@ import { waitFor } from '@testing-library/react-native';
 
 import { useSessionStore } from '../shared/session/sessionStore';
 import { renderWithProviders } from '../shared/testUtils/renderWithProviders';
+import * as locationsApi from '../locations/api/locationsApi';
 import * as courtsApi from './api/courtsApi';
 import { CourtsHomeScreen } from './CourtsHomeScreen';
 
 jest.mock('./api/courtsApi');
+jest.mock('../locations/api/locationsApi');
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ navigate: jest.fn() }),
@@ -13,6 +15,8 @@ jest.mock('@react-navigation/native', () => ({
 
 const obtenerMisCanchasMock = courtsApi.obtenerMisCanchas as jest.Mock;
 const buscarCanchasMock = courtsApi.buscarCanchas as jest.Mock;
+const obtenerMiSolicitudDuenoMock = courtsApi.obtenerMiSolicitudDueno as jest.Mock;
+const obtenerDepartamentosMock = locationsApi.obtenerDepartamentos as jest.Mock;
 
 const SESION_BASE = {
   accessToken: 'a.b.c',
@@ -25,10 +29,12 @@ const SESION_BASE = {
 describe('CourtsHomeScreen', () => {
   beforeEach(() => {
     jest.resetAllMocks();
+    obtenerDepartamentosMock.mockResolvedValue([]);
   });
 
   it('rol DUENO_CANCHA ve el panel de canchas propias', async () => {
     useSessionStore.setState({ sesion: { ...SESION_BASE, rol: 'DUENO_CANCHA' }, hidratada: true });
+    obtenerMiSolicitudDuenoMock.mockResolvedValue({ estado: 'APROBADO', creadoEn: '2026-01-01T00:00:00Z' });
     obtenerMisCanchasMock.mockResolvedValue({ items: [] });
 
     const { getByTestId } = await renderWithProviders(<CourtsHomeScreen />);
@@ -41,13 +47,13 @@ describe('CourtsHomeScreen', () => {
 
   it('rol distinto de DUENO_CANCHA ve la búsqueda de canchas', async () => {
     useSessionStore.setState({ sesion: { ...SESION_BASE, rol: 'JUGADOR_BASICO' }, hidratada: true });
-    buscarCanchasMock.mockResolvedValue({ items: [], nextCursor: null });
 
     const { getByTestId } = await renderWithProviders(<CourtsHomeScreen />);
 
     await waitFor(() => {
-      expect(getByTestId('canchas-vacio')).toBeTruthy();
+      expect(getByTestId('canchas-sin-municipio')).toBeTruthy();
     });
+    expect(buscarCanchasMock).not.toHaveBeenCalled();
     expect(obtenerMisCanchasMock).not.toHaveBeenCalled();
   });
 });

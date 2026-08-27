@@ -6,17 +6,20 @@ import { PaperProvider } from 'react-native-paper';
 /**
  * Wrapper común de tests: cada test recibe un QueryClient nuevo (sin cache compartido, sin
  * reintentos). `render()` de esta versión de React Native Testing Library es asíncrono — este
- * helper también lo es, los call sites deben `await`arlo.
+ * helper también lo es, los call sites deben `await`arlo. Devuelve también el `queryClient` usado
+ * (además de todo lo que ya devuelve `render()`) para tests que necesitan disparar una
+ * invalidación/refetch manualmente (p. ej. simular que otra pantalla invalidó la misma query).
  */
-export function renderWithProviders(ui: ReactElement) {
+export async function renderWithProviders(ui: ReactElement) {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(
+  const resultado = await render(
     <PaperProvider>
       <QueryClientProvider client={queryClient}>{ui}</QueryClientProvider>
     </PaperProvider>,
   );
+  return { ...resultado, queryClient };
 }
 
 /** Construye un JWT sin firmar válido para `decodeJwt` (sub/rol/exp) — no se verifica firma en cliente. */

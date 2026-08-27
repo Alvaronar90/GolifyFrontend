@@ -1,18 +1,26 @@
 import { MD3DarkTheme, MD3LightTheme, type MD3Theme } from 'react-native-paper';
 
+import { darkColors, lightColors, type ColorTokens } from './colors';
+
+export { lightColors, darkColors } from './colors';
+export type { ColorTokens } from './colors';
+export { radius } from './radius';
+export { shadows } from './shadows';
+export { typography, fontFamily } from './typography';
+
 /**
- * Tema base (Material Design 3) — decisión de diseño D4 de scaffold-frontend-project.
+ * Tema base (Material Design 3) — decisión D1/D2 de `modernize-visual-design-system`.
  *
- * Se parte de los temas MD3 por defecto de Paper (ya vetados por Google para contraste AA)
- * en vez de sobrescribir a mano `colors.primary`: en Material 3 cada color "base" (primary,
- * secondary, error, ...) viene acompañado de un set de tonos derivados (`onPrimary`,
- * `primaryContainer`, `onPrimaryContainer`, ...) que deben generarse juntos para no romper el
- * contraste en botones/chips/etc. Cambiar un solo hex sin regenerar esos tonos es la forma más
- * común de introducir un problema de accesibilidad sin darse cuenta.
+ * Los tokens semánticos (`colors.ts`) son la única fuente de verdad de color de la app.
+ * Se mapean sobre los roles de `MD3LightTheme`/`MD3DarkTheme` que Paper usa para calcular
+ * contraste en sus propios componentes (botones, chips, inputs, ...), en vez de reemplazar
+ * el tema entero: los roles sin token explícito (terciario, superficies inversas, scrim,
+ * niveles de elevación, ...) quedan en los valores por defecto de Paper, que ya están
+ * validados para AA.
  *
- * Para aplicar la paleta de marca de Golify cuando esté definida: llevar el color semilla al
- * Material Theme Builder (https://m3.material.io/theme-builder), exportar el JSON de temas
- * claro/oscuro, y pegar esos objetos de colores acá — sigue siendo un cambio de un solo archivo.
+ * Para aplicar una paleta de marca nueva: llevar el color semilla al Material Theme Builder
+ * (https://m3.material.io/theme-builder), exportar el JSON de temas claro/oscuro, y
+ * reemplazar los valores de `colors.ts` — sigue siendo un cambio de un solo archivo.
  */
 
 export const spacing = {
@@ -21,12 +29,40 @@ export const spacing = {
   md: 16,
   lg: 24,
   xl: 32,
+  xxl: 48,
 } as const;
+
+function toPaperColors(tokens: ColorTokens, base: MD3Theme['colors']): MD3Theme['colors'] {
+  return {
+    ...base,
+    primary: tokens.primary,
+    onPrimary: tokens.onPrimary,
+    primaryContainer: tokens.primaryContainer,
+    onPrimaryContainer: tokens.onPrimaryContainer,
+    secondary: tokens.secondary,
+    onSecondary: tokens.onSecondary,
+    secondaryContainer: tokens.secondaryContainer,
+    onSecondaryContainer: tokens.onSecondaryContainer,
+    background: tokens.background,
+    onBackground: tokens.text,
+    surface: tokens.surface,
+    onSurface: tokens.text,
+    surfaceVariant: tokens.surfaceSecondary,
+    onSurfaceVariant: tokens.textSecondary,
+    outline: tokens.border,
+    error: tokens.error,
+    onError: tokens.onError,
+    errorContainer: tokens.errorContainer,
+    onErrorContainer: tokens.onErrorContainer,
+  };
+}
 
 export const lightTheme: MD3Theme = {
   ...MD3LightTheme,
+  colors: toPaperColors(lightColors, MD3LightTheme.colors),
 };
 
 export const darkTheme: MD3Theme = {
   ...MD3DarkTheme,
+  colors: toPaperColors(darkColors, MD3DarkTheme.colors),
 };

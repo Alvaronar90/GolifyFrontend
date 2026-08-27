@@ -24,3 +24,11 @@ jest.mock('@expo/vector-icons/MaterialCommunityIcons', () => {
   }
   return IconStub;
 });
+
+// expo-linking.createURL() necesita el manifest de expo-constants (app.json vía Metro/EAS) para
+// resolver el scheme — no existe bajo Jest, así que RootNavigator (que lo llama a nivel de módulo
+// para armar la prop `linking`) explota al importarse. Mismo criterio que los mocks de íconos de
+// arriba: stub liviano, ningún test verifica el valor exacto del deep link resuelto.
+jest.mock('expo-linking', () => ({
+  createURL: (path) => `golify://${path}`,
+}));

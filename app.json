@@ -3,6 +3,7 @@
     "name": "Golify",
     "slug": "golify-frontend",
     "version": "1.0.0",
+    "scheme": "golify",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -16,7 +17,8 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.anonymous.golifyfrontend"
     },
     "web": {
       "favicon": "./assets/favicon.png"

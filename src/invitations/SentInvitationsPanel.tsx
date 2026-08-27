@@ -1,7 +1,11 @@
 import { Controller, useForm } from 'react-hook-form';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
-import { Button, HelperText, Text, TextInput } from 'react-native-paper';
+import { FlatList, StyleSheet, View } from 'react-native';
+import { Text } from 'react-native-paper';
 
+import { AppButton } from '../shared/components/Button';
+import { AppTextField } from '../shared/components/Input';
+import { ErrorState } from '../shared/components/ErrorState';
+import { LoadingState } from '../shared/components/LoadingState';
 import { spacing } from '../shared/theme/theme';
 import { useCancelInvitation } from './hooks/useCancelInvitation';
 import { useSendInvitation } from './hooks/useSendInvitation';
@@ -57,24 +61,11 @@ export function SentInvitationsPanel({ tipoObjetivo, objetivoId, tituloForm, tex
   });
 
   if (enviadas.isLoading) {
-    return (
-      <View style={styles.centro} testID={testIds.cargando}>
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <LoadingState testID={testIds.cargando} />;
   }
 
   if (enviadas.isError) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium" style={styles.mensaje}>
-          No se pudo conectar con el servidor.
-        </Text>
-        <Button mode="contained" onPress={() => enviadas.refetch()}>
-          Reintentar
-        </Button>
-      </View>
-    );
+    return <ErrorState onRetry={() => enviadas.refetch()} />;
   }
 
   const items = enviadas.data?.items ?? [];
@@ -95,9 +86,15 @@ export function SentInvitationsPanel({ tipoObjetivo, objetivoId, tituloForm, tex
               {item.receptorNombre ?? 'Jugador sin perfil completado'} — {item.estado}
             </Text>
             {item.estado === 'PENDIENTE' ? (
-              <Button testID={testIds.cancelar(item.id)} onPress={() => cancelar.mutate(item.id)} loading={cancelar.isPending} disabled={cancelar.isPending}>
+              <AppButton
+                variant="danger"
+                testID={testIds.cancelar(item.id)}
+                onPress={() => cancelar.mutate(item.id)}
+                loading={cancelar.isPending}
+                disabled={cancelar.isPending}
+              >
                 Cancelar
-              </Button>
+              </AppButton>
             ) : null}
           </View>
         )}
@@ -112,22 +109,19 @@ export function SentInvitationsPanel({ tipoObjetivo, objetivoId, tituloForm, tex
         name="receptorId"
         rules={{ required: true, pattern: UUID_REGEX }}
         render={({ field }) => (
-          <View style={styles.campo}>
-            <TextInput
-              testID={testIds.receptorId}
-              label="ID del jugador a invitar"
-              value={field.value}
-              onChangeText={field.onChange}
-              autoCapitalize="none"
-              error={!!errors.receptorId}
-            />
-            <HelperText type="info" visible={!errors.receptorId}>
-              El identificador único del jugador (no hay búsqueda por nombre todavía).
-            </HelperText>
-            <HelperText type="error" visible={!!errors.receptorId}>
-              Ingresá un ID de jugador válido.
-            </HelperText>
-          </View>
+          <AppTextField
+            testID={testIds.receptorId}
+            label="ID del jugador a invitar"
+            value={field.value}
+            onChangeText={field.onChange}
+            autoCapitalize="none"
+            error={!!errors.receptorId}
+            helperText={
+              errors.receptorId
+                ? 'Ingresá un ID de jugador válido.'
+                : 'El identificador único del jugador (no hay búsqueda por nombre todavía).'
+            }
+          />
         )}
       />
 
@@ -137,9 +131,15 @@ export function SentInvitationsPanel({ tipoObjetivo, objetivoId, tituloForm, tex
         </Text>
       ) : null}
 
-      <Button testID={testIds.enviar} mode="contained" onPress={onSubmit} loading={enviar.isPending} disabled={enviar.isPending}>
+      <AppButton
+        variant="primary"
+        testID={testIds.enviar}
+        onPress={onSubmit}
+        loading={enviar.isPending}
+        disabled={enviar.isPending}
+      >
         Enviar invitación
-      </Button>
+      </AppButton>
     </View>
   );
 }
@@ -147,12 +147,6 @@ export function SentInvitationsPanel({ tipoObjetivo, objetivoId, tituloForm, tex
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    padding: spacing.lg,
-  },
-  centro: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
     padding: spacing.lg,
   },
   item: {
@@ -164,9 +158,6 @@ const styles = StyleSheet.create({
   tituloForm: {
     marginTop: spacing.md,
     marginBottom: spacing.sm,
-  },
-  campo: {
-    marginBottom: spacing.xs,
   },
   mensajeError: {
     marginBottom: spacing.sm,

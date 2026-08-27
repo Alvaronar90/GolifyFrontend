@@ -1,11 +1,16 @@
 import { NavigationProp, ParamListBase, RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, HelperText, SegmentedButtons, Text, TextInput } from 'react-native-paper';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { SegmentedButtons, Text } from 'react-native-paper';
 
 import type { CourtsStackParamList } from '../courts/CourtsStack';
 import { ApiError } from '../shared/api/httpClient';
+import { AppButton } from '../shared/components/Button';
+import { AppTextField } from '../shared/components/Input';
+import { EmptyState } from '../shared/components/EmptyState';
+import { ErrorState } from '../shared/components/ErrorState';
+import { LoadingState } from '../shared/components/LoadingState';
 import { spacing } from '../shared/theme/theme';
 import { useBooking } from './hooks/useBooking';
 import { useCancelBooking } from './hooks/useCancelBooking';
@@ -49,32 +54,15 @@ export function BookingDetailScreen() {
   const minutosRestantes = reservaQuery.data?.minutosRestantes ?? 0;
 
   if (reservaQuery.isLoading) {
-    return (
-      <View style={styles.centro} testID="reserva-cargando">
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <LoadingState testID="reserva-cargando" />;
   }
 
   if (reservaQuery.isError) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium" style={styles.mensaje}>
-          No se pudo conectar con el servidor.
-        </Text>
-        <Button mode="contained" onPress={() => reservaQuery.refetch()}>
-          Reintentar
-        </Button>
-      </View>
-    );
+    return <ErrorState onRetry={() => reservaQuery.refetch()} />;
   }
 
   if (!reserva) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium">Esta reserva no está disponible.</Text>
-      </View>
-    );
+    return <EmptyState message="Esta reserva no está disponible." />;
   }
 
   const puedeCancelar = reserva.estado === 'ACTIVA' || reserva.estado === 'CONFIRMADA';
@@ -108,14 +96,14 @@ export function BookingDetailScreen() {
       </Text>
 
       {puedeCancelar ? (
-        <Button
+        <AppButton
+          variant="outline"
           testID="reserva-crear-encuentro"
-          mode="outlined"
           onPress={() => navigation.navigate('Encuentros', { screen: 'MatchCreate', params: { reservaId: reserva.id } } as never)}
           style={styles.boton}
         >
           Crear encuentro con esta reserva
-        </Button>
+        </AppButton>
       ) : null}
 
       {puedePagar ? (
@@ -144,22 +132,24 @@ export function BookingDetailScreen() {
                 : '¿Confirmás que querés cancelar esta reserva?'}
             </Text>
             <View style={styles.filaBotones}>
-              <Button onPress={() => setConfirmandoCancelacion(false)}>Volver</Button>
-              <Button
+              <AppButton variant="ghost" onPress={() => setConfirmandoCancelacion(false)}>
+                Volver
+              </AppButton>
+              <AppButton
+                variant="danger"
                 testID="reserva-confirmar-cancelacion-boton"
-                mode="contained"
                 onPress={confirmarCancelacion}
                 loading={cancelar.isPending}
                 disabled={cancelar.isPending}
               >
                 Confirmar cancelación
-              </Button>
+              </AppButton>
             </View>
           </View>
         ) : (
-          <Button testID="reserva-cancelar" mode="outlined" onPress={iniciarCancelacion} style={styles.boton}>
+          <AppButton variant="outline" testID="reserva-cancelar" onPress={iniciarCancelacion} style={styles.boton}>
             Cancelar reserva
-          </Button>
+          </AppButton>
         )
       ) : null}
     </ScrollView>
@@ -227,18 +217,14 @@ function PagoSeccion({ canchaId, reservaId, minutosRestantes, control, handleSub
         name="referencia"
         rules={{ required: true }}
         render={({ field }) => (
-          <View style={styles.campo}>
-            <TextInput
-              testID="reserva-pago-referencia"
-              label="Referencia del pago"
-              value={field.value}
-              onChangeText={field.onChange}
-              error={!!errors.referencia}
-            />
-            <HelperText type="error" visible={!!errors.referencia}>
-              La referencia es obligatoria.
-            </HelperText>
-          </View>
+          <AppTextField
+            testID="reserva-pago-referencia"
+            label="Referencia del pago"
+            value={field.value}
+            onChangeText={field.onChange}
+            error={!!errors.referencia}
+            helperText={errors.referencia ? 'La referencia es obligatoria.' : undefined}
+          />
         )}
       />
 
@@ -248,15 +234,15 @@ function PagoSeccion({ canchaId, reservaId, minutosRestantes, control, handleSub
         </Text>
       ) : null}
 
-      <Button
+      <AppButton
+        variant="primary"
         testID="reserva-pago-declarar"
-        mode="contained"
         onPress={onSubmit}
         loading={declarar.isPending}
         disabled={declarar.isPending}
       >
         Declarar pago
-      </Button>
+      </AppButton>
     </View>
   );
 }
@@ -272,12 +258,6 @@ const styles = StyleSheet.create({
   container: {
     padding: spacing.lg,
     gap: spacing.xs,
-  },
-  centro: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
   },
   pago: {
     marginTop: spacing.md,
@@ -297,10 +277,6 @@ const styles = StyleSheet.create({
   },
   mensajeError: {
     marginBottom: spacing.sm,
-  },
-  mensaje: {
-    marginBottom: spacing.md,
-    textAlign: 'center',
   },
   boton: {
     marginTop: spacing.md,

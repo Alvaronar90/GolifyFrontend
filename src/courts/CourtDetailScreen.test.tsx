@@ -19,8 +19,10 @@ const CANCHA_BASE = {
   nombre: 'Cancha El Bosque',
   descripcion: 'Cancha techada',
   direccion: 'Calle 1',
-  ciudad: 'Pasto',
-  departamento: 'Nariño',
+  departamentoId: 81,
+  departamentoNombre: 'Nariño',
+  municipioId: 2874,
+  municipioNombre: 'Pasto',
   estado: 'ACTIVA',
   creadoEn: '2026-01-01T00:00:00Z',
   duenoUsuarioId: 'u1',
@@ -40,6 +42,7 @@ describe('CourtDetailScreen', () => {
 
     await waitFor(() => {
       expect(getByText('Cancha El Bosque')).toBeTruthy();
+      expect(getByText('Pasto, Nariño')).toBeTruthy();
       expect(getByText('Ana')).toBeTruthy();
     });
   });

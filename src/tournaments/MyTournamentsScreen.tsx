@@ -1,8 +1,11 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
-import { Button, Card, Text } from 'react-native-paper';
+import { FlatList, StyleSheet } from 'react-native';
 
+import { AppCard } from '../shared/components/Card';
+import { EmptyState } from '../shared/components/EmptyState';
+import { ErrorState } from '../shared/components/ErrorState';
+import { LoadingState } from '../shared/components/LoadingState';
 import { spacing } from '../shared/theme/theme';
 import { useMyTournaments } from './hooks/useMyTournaments';
 import type { Tournament } from './api/types';
@@ -18,34 +21,17 @@ export function MyTournamentsScreen() {
   const misTorneos = useMyTournaments();
 
   if (misTorneos.isLoading) {
-    return (
-      <View style={styles.centro} testID="mis-torneos-cargando">
-        <ActivityIndicator size="large" />
-      </View>
-    );
+    return <LoadingState testID="mis-torneos-cargando" />;
   }
 
   if (misTorneos.isError) {
-    return (
-      <View style={styles.centro}>
-        <Text variant="bodyMedium" style={styles.mensaje}>
-          No se pudo conectar con el servidor.
-        </Text>
-        <Button mode="contained" onPress={() => misTorneos.refetch()}>
-          Reintentar
-        </Button>
-      </View>
-    );
+    return <ErrorState onRetry={() => misTorneos.refetch()} />;
   }
 
   const items = misTorneos.data?.items ?? [];
 
   if (items.length === 0) {
-    return (
-      <View style={styles.centro} testID="mis-torneos-vacio">
-        <Text variant="bodyMedium">Todavía no organizás ningún torneo.</Text>
-      </View>
-    );
+    return <EmptyState testID="mis-torneos-vacio" message="Todavía no organizás ningún torneo." />;
   }
 
   return (
@@ -54,29 +40,23 @@ export function MyTournamentsScreen() {
       keyExtractor={(torneo) => torneo.id}
       contentContainerStyle={styles.lista}
       renderItem={({ item }: { item: Tournament }) => (
-        <Card testID={`mi-torneo-${item.id}`} style={styles.tarjeta} onPress={() => navigation.navigate('TournamentDetail', { tournamentId: item.id })}>
-          <Card.Title title={item.nombre} subtitle={`${item.ciudad} — ${ETIQUETA_FORMATO[item.formato] ?? item.formato}`} />
-        </Card>
+        <AppCard
+          testID={`mi-torneo-${item.id}`}
+          style={styles.tarjeta}
+          onPress={() => navigation.navigate('TournamentDetail', { tournamentId: item.id })}
+        >
+          <AppCard.Title title={item.nombre} subtitle={`${item.ciudad} — ${ETIQUETA_FORMATO[item.formato] ?? item.formato}`} />
+        </AppCard>
       )}
     />
   );
 }
 
 const styles = StyleSheet.create({
-  centro: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: spacing.lg,
-  },
   lista: {
     padding: spacing.lg,
   },
   tarjeta: {
     marginBottom: spacing.sm,
-  },
-  mensaje: {
-    marginBottom: spacing.md,
-    textAlign: 'center',
   },
 });

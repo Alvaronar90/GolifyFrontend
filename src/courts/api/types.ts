@@ -7,8 +7,10 @@ export interface Court {
   nombre: string;
   descripcion: string | null;
   direccion: string;
-  ciudad: string;
-  departamento: string;
+  departamentoId: number;
+  departamentoNombre: string;
+  municipioId: number;
+  municipioNombre: string;
   estado: EstadoCancha;
   creadoEn: string;
   actualizadoEn?: string;
@@ -21,11 +23,26 @@ export interface CourtFormRequest {
   nombre: string;
   descripcion?: string;
   direccion: string;
-  ciudad: string;
-  departamento: string;
+  departamentoId: number;
+  municipioId: number;
 }
 
 export interface CourtsPage {
   items: Court[];
   nextCursor: string | null;
+}
+
+export type EstadoSolicitudDuenoCancha = 'PENDIENTE' | 'APROBADO' | 'RECHAZADO';
+
+export interface OwnerApplication {
+  estado: EstadoSolicitudDuenoCancha;
+  creadoEn: string;
+}
+
+export interface OwnerApplicationListItem {
+  usuarioId: string;
+  estado: EstadoSolicitudDuenoCancha;
+  creadoEn: string;
+  nombre: string | null;
+  fotoUrl: string | null;
 }
