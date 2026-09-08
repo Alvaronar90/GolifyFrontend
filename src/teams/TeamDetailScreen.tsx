@@ -1,8 +1,9 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { NavigationProp, ParamListBase, RouteProp, useNavigation, useRoute } from '@react-navigation/native';
+import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-import { Avatar, Text } from 'react-native-paper';
+import { Avatar, HelperText, Text } from 'react-native-paper';
 
 import { ApiError } from '../shared/api/httpClient';
 import { AppButton } from '../shared/components/Button';
@@ -15,8 +16,15 @@ import { useDisbandTeam } from './hooks/useDisbandTeam';
 import { useExpelMember } from './hooks/useExpelMember';
 import { useLeaveTeam } from './hooks/useLeaveTeam';
 import { useTeam } from './hooks/useTeam';
+import { useUploadTeamCrest } from './hooks/useUploadTeamCrest';
 import type { TeamMember } from './api/types';
 import type { TeamsStackParamList } from './TeamsStack';
+
+const ETIQUETAS_CATEGORIA: Record<string, string> = {
+  ENTRENAMIENTO: 'Entrenamiento',
+  RECREATIVO: 'Recreativo',
+  COMPETITIVO: 'Competitivo',
+};
 
 export function TeamDetailScreen() {
   const navigationLocal = useNavigation<NativeStackNavigationProp<TeamsStackParamList, 'TeamDetail'>>();
@@ -30,8 +38,10 @@ export function TeamDetailScreen() {
   const salir = useLeaveTeam(params.teamId);
   const expulsar = useExpelMember(params.teamId);
   const disolver = useDisbandTeam(params.teamId);
+  const subirEscudo = useUploadTeamCrest(params.teamId);
 
   const [confirmandoDisolucion, setConfirmandoDisolucion] = useState(false);
+  const [errorEscudo, setErrorEscudo] = useState<string | null>(null);
 
   if (equipoQuery.isLoading) {
     return <LoadingState testID="equipo-cargando" />;
@@ -54,16 +64,76 @@ export function TeamDetailScreen() {
     navigationCruzada.navigate('Perfil', { screen: 'PlayerProfile', params: { usuarioId: participanteUsuarioId } } as never);
   }
 
+  async function elegirYSubirEscudo() {
+    setErrorEscudo(null);
+    const permiso = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permiso.granted) {
+      setErrorEscudo('Necesitamos acceso a tus fotos para cambiar el escudo.');
+      return;
+    }
+    const resultado = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      quality: 0.8,
+    });
+    const activo = resultado.canceled ? null : resultado.assets?.[0];
+    if (!activo) {
+      return;
+    }
+    try {
+      await subirEscudo.mutateAsync({
+        uri: activo.uri,
+        nombre: activo.fileName ?? 'escudo.jpg',
+        tipo: activo.mimeType ?? 'image/jpeg',
+      });
+    } catch {
+      // El error ya queda reflejado en subirEscudo.error, mostrado más abajo.
+    }
+  }
+
   return (
     <View style={styles.container}>
-      <Text variant="headlineSmall">{equipo.nombre}</Text>
+      <View style={styles.encabezado} testID="equipo-escudo">
+        {equipo.escudoUrl ? (
+          <Avatar.Image size={56} source={{ uri: equipo.escudoUrl }} />
+        ) : (
+          <Avatar.Icon size={56} icon="shield-outline" />
+        )}
+        <Text variant="headlineSmall">{equipo.nombre}</Text>
+      </View>
       {equipo.descripcion ? <Text variant="bodyMedium">{equipo.descripcion}</Text> : null}
       <Text variant="bodyMedium">
         {equipo.ciudad}, {equipo.departamento}
       </Text>
+      <Text variant="bodyMedium" testID="equipo-categoria">
+        Categoría: {ETIQUETAS_CATEGORIA[equipo.categoria] ?? equipo.categoria}
+      </Text>
       <Text variant="bodyMedium" testID="equipo-estado">
         Estado: {equipo.estado === 'ACTIVO' ? 'Activo' : 'Disuelto'}
       </Text>
+
+      {activo && esCapitan ? (
+        <View>
+          <AppButton
+            variant="ghost"
+            testID="equipo-cambiar-escudo"
+            onPress={elegirYSubirEscudo}
+            loading={subirEscudo.isPending}
+            disabled={subirEscudo.isPending}
+          >
+            Cambiar escudo
+          </AppButton>
+          {errorEscudo ? (
+            <HelperText type="error" visible>
+              {errorEscudo}
+            </HelperText>
+          ) : null}
+          {subirEscudo.isError ? (
+            <HelperText type="error" visible>
+              {mensajeErrorEscudo(subirEscudo.error)}
+            </HelperText>
+          ) : null}
+        </View>
+      ) : null}
 
       <View style={styles.capitan} testID="equipo-capitan">
         {equipo.capitanFotoUrl ? <Avatar.Image size={40} source={{ uri: equipo.capitanFotoUrl }} /> : <Avatar.Icon size={40} icon="account" />}
@@ -171,11 +241,23 @@ function mensajeErrorDisolver(error: unknown): string {
   return 'No se pudo disolver el equipo. Revisá tu conexión e intentá de nuevo.';
 }
 
+function mensajeErrorEscudo(error: unknown): string {
+  if (error instanceof ApiError && error.status === 400) {
+    return 'El archivo no es una imagen soportada o supera el tamaño máximo permitido.';
+  }
+  return 'No se pudo subir el escudo. Revisá tu conexión e intentá de nuevo.';
+}
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
     padding: spacing.lg,
     gap: spacing.xs,
+  },
+  encabezado: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
   },
   capitan: {
     flexDirection: 'row',

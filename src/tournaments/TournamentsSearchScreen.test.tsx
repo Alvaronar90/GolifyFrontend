@@ -62,6 +62,41 @@ describe('TournamentsSearchScreen', () => {
     expect(queryByTestId('torneos-crear')).toBeNull();
   });
 
+  it('muestra el botón "Crear torneo" para un dueño de cancha sin Premium', async () => {
+    useSessionStore.setState({ sesion: { ...SESION, rol: 'DUENO_CANCHA' }, hidratada: true });
+    buscarTorneosMock.mockResolvedValue({ items: [], siguienteCursor: null });
+
+    const { getByTestId } = await renderWithProviders(<TournamentsSearchScreen />);
+
+    await waitFor(() => expect(getByTestId('torneos-crear')).toBeTruthy());
+  });
+
+  it('filtrar por categoría llama a la búsqueda con ese filtro', async () => {
+    buscarTorneosMock.mockResolvedValue({ items: [TORNEO_1], siguienteCursor: null });
+
+    const { getByText } = await renderWithProviders(<TournamentsSearchScreen />);
+    await waitFor(() => expect(buscarTorneosMock).toHaveBeenCalled());
+
+    await fireEvent.press(getByText('Competitivo'));
+
+    await waitFor(() => {
+      expect(buscarTorneosMock).toHaveBeenCalledWith(expect.objectContaining({ categoria: 'COMPETITIVO' }));
+    });
+  });
+
+  it('buscar por nombre llama a la búsqueda con ese filtro', async () => {
+    buscarTorneosMock.mockResolvedValue({ items: [TORNEO_1], siguienteCursor: null });
+
+    const { getByTestId } = await renderWithProviders(<TournamentsSearchScreen />);
+    await waitFor(() => expect(buscarTorneosMock).toHaveBeenCalled());
+
+    await fireEvent.changeText(getByTestId('torneos-buscar-nombre'), 'Verano');
+
+    await waitFor(() => {
+      expect(buscarTorneosMock).toHaveBeenCalledWith(expect.objectContaining({ nombre: 'Verano' }));
+    });
+  });
+
   it('cargar más agrega la siguiente página', async () => {
     buscarTorneosMock.mockResolvedValueOnce({ items: [TORNEO_1], siguienteCursor: 'cursor-2' }).mockResolvedValueOnce({ items: [TORNEO_2], siguienteCursor: null });
 

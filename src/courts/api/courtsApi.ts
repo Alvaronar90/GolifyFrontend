@@ -1,9 +1,12 @@
 import { apiFetch } from '../../shared/api/httpClient';
 import type {
+  ActivationRequest,
+  ActivationRequestsPage,
   Court,
   CourtFormRequest,
   CourtsPage,
   EstadoCancha,
+  EstadoSolicitudActivacion,
   EstadoSolicitudDuenoCancha,
   OwnerApplication,
   OwnerApplicationListItem,
@@ -73,4 +76,58 @@ export function aprobarSolicitudDueno(usuarioId: string): Promise<void> {
 
 export function rechazarSolicitudDueno(usuarioId: string): Promise<void> {
   return apiFetch<void>(`/courts/owner-applications/${usuarioId}/reject`, { method: 'POST' });
+}
+
+export function enviarSolicitudActivacion(canchaId: string): Promise<ActivationRequest> {
+  return apiFetch<ActivationRequest>(`/courts/${canchaId}/activation-requests`, { method: 'POST' });
+}
+
+export function obtenerMiSolicitudActivacion(canchaId: string): Promise<ActivationRequest> {
+  return apiFetch<ActivationRequest>(`/courts/${canchaId}/activation-requests/me`);
+}
+
+interface ListarSolicitudesActivacionParams {
+  estado: EstadoSolicitudActivacion;
+  cursor?: string;
+  limit?: number;
+}
+
+export function listarSolicitudesActivacion({
+  estado,
+  cursor,
+  limit,
+}: ListarSolicitudesActivacionParams): Promise<ActivationRequestsPage> {
+  const params = new URLSearchParams({ estado });
+  if (cursor) {
+    params.set('cursor', cursor);
+  }
+  if (limit) {
+    params.set('limit', String(limit));
+  }
+  return apiFetch<ActivationRequestsPage>(`/courts/activation-requests?${params.toString()}`);
+}
+
+export function aprobarSolicitudActivacion(id: string): Promise<void> {
+  return apiFetch<void>(`/courts/activation-requests/${id}/approve`, { method: 'POST' });
+}
+
+export function rechazarSolicitudActivacion(id: string): Promise<void> {
+  return apiFetch<void>(`/courts/activation-requests/${id}/reject`, { method: 'POST' });
+}
+
+interface BuscarCanchasPorNombreParams {
+  nombre: string;
+  cursor?: string;
+  limit?: number;
+}
+
+export function buscarCanchasPorNombre({ nombre, cursor, limit }: BuscarCanchasPorNombreParams): Promise<CourtsPage> {
+  const params = new URLSearchParams({ nombre });
+  if (cursor) {
+    params.set('cursor', cursor);
+  }
+  if (limit) {
+    params.set('limit', String(limit));
+  }
+  return apiFetch<CourtsPage>(`/courts?${params.toString()}`);
 }

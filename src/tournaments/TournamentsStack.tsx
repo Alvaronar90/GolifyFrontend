@@ -2,6 +2,7 @@ import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
 import { useAppHeaderOptions } from '../shared/navigation/headerOptions';
 import { MatchResultFormScreen } from './MatchResultFormScreen';
+import { MatchScheduleFormScreen } from './MatchScheduleFormScreen';
 import { MyTournamentsScreen } from './MyTournamentsScreen';
 import { TournamentBracketScreen } from './TournamentBracketScreen';
 import { TournamentDetailScreen } from './TournamentDetailScreen';
@@ -18,6 +19,7 @@ export type TournamentsStackParamList = {
   TournamentInvitations: { tournamentId: string };
   TournamentBracket: { tournamentId: string };
   MatchResult: { tournamentId: string; partidoId: string };
+  MatchSchedule: { tournamentId: string; partidoId: string };
   TournamentStandings: { tournamentId: string };
 };
 
@@ -35,6 +37,7 @@ export function TournamentsStack() {
       <Stack.Screen name="TournamentInvitations" component={TournamentInvitationsScreen} options={{ headerShown: true, title: 'Convocar equipos' }} />
       <Stack.Screen name="TournamentBracket" component={TournamentBracketScreen} options={{ headerShown: true, title: 'Cuadro' }} />
       <Stack.Screen name="MatchResult" component={MatchResultFormScreen} options={{ headerShown: true, title: 'Cargar resultado' }} />
+      <Stack.Screen name="MatchSchedule" component={MatchScheduleFormScreen} options={{ headerShown: true, title: 'Asignar horario' }} />
       <Stack.Screen name="TournamentStandings" component={TournamentStandingsScreen} options={{ headerShown: true, title: 'Tabla de posiciones' }} />
     </Stack.Navigator>
   );

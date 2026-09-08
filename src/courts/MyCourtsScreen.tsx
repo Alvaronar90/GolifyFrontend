@@ -9,12 +9,57 @@ import { AppCard } from '../shared/components/Card';
 import { ErrorState } from '../shared/components/ErrorState';
 import { LoadingState } from '../shared/components/LoadingState';
 import { spacing } from '../shared/theme/theme';
+import { useActivationRequest } from './hooks/useActivationRequest';
 import { useMyCourts } from './hooks/useMyCourts';
 import { useOwnerApplication } from './hooks/useOwnerApplication';
+import { useSubmitActivationRequest } from './hooks/useSubmitActivationRequest';
 import { useSubmitOwnerApplication } from './hooks/useSubmitOwnerApplication';
 import { useUpdateCourtStatus } from './hooks/useUpdateCourtStatus';
 import type { Court } from './api/types';
 import type { CourtsStackParamList } from './CourtsStack';
+
+interface AccionActivacionProps {
+  canchaId: string;
+}
+
+/** Reemplaza el antiguo botón directo de "activar" (design.md de `cancha-activacion-aprobacion`,
+ * decisión de activación por solicitud aprobada por ADMIN en vez de un toggle libre del dueño). */
+function AccionActivacion({ canchaId }: AccionActivacionProps) {
+  const solicitud = useActivationRequest(canchaId);
+  const enviar = useSubmitActivationRequest(canchaId);
+
+  if (solicitud.isLoading) {
+    return null;
+  }
+
+  const errorNoEsSinSolicitud = solicitud.isError && !(solicitud.error instanceof ApiError && solicitud.error.status === 404);
+  if (errorNoEsSinSolicitud) {
+    return null;
+  }
+
+  const sinSolicitud = solicitud.isError;
+  if (!sinSolicitud && solicitud.data?.estado === 'PENDIENTE') {
+    return (
+      <AppButton variant="ghost" testID={`cancha-mia-activacion-pendiente-${canchaId}`} disabled>
+        En revisión
+      </AppButton>
+    );
+  }
+
+  const esReenvio = !sinSolicitud && solicitud.data?.estado === 'RECHAZADO';
+
+  return (
+    <AppButton
+      variant="ghost"
+      testID={`cancha-mia-solicitar-activacion-${canchaId}`}
+      onPress={() => enviar.mutate()}
+      loading={enviar.isPending}
+      disabled={enviar.isPending}
+    >
+      {esReenvio ? 'Reenviar solicitud' : 'Solicitar activación'}
+    </AppButton>
+  );
+}
 
 interface CourtListItemProps {
   court: Court;
@@ -25,7 +70,6 @@ interface CourtListItemProps {
 
 function CourtListItem({ court, onEditar, onMediosDePago, onComprobantes }: CourtListItemProps) {
   const cambiarEstado = useUpdateCourtStatus(court.id);
-  const proximoEstado = court.estado === 'ACTIVA' ? 'INACTIVA' : 'ACTIVA';
 
   return (
     <AppCard testID={`cancha-mia-${court.id}`} style={styles.tarjeta}>
@@ -34,15 +78,19 @@ function CourtListItem({ court, onEditar, onMediosDePago, onComprobantes }: Cour
         <AppButton variant="ghost" testID={`cancha-mia-editar-${court.id}`} onPress={onEditar}>
           Editar
         </AppButton>
-        <AppButton
-          variant="ghost"
-          testID={`cancha-mia-toggle-${court.id}`}
-          onPress={() => cambiarEstado.mutate(proximoEstado)}
-          loading={cambiarEstado.isPending}
-          disabled={cambiarEstado.isPending}
-        >
-          {court.estado === 'ACTIVA' ? 'Desactivar' : 'Activar'}
-        </AppButton>
+        {court.estado === 'ACTIVA' ? (
+          <AppButton
+            variant="ghost"
+            testID={`cancha-mia-toggle-${court.id}`}
+            onPress={() => cambiarEstado.mutate('INACTIVA')}
+            loading={cambiarEstado.isPending}
+            disabled={cambiarEstado.isPending}
+          >
+            Desactivar
+          </AppButton>
+        ) : (
+          <AccionActivacion canchaId={court.id} />
+        )}
         <AppButton variant="ghost" testID={`cancha-mia-medios-${court.id}`} onPress={onMediosDePago}>
           Medios de pago
         </AppButton>

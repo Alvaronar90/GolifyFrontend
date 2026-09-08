@@ -1,6 +1,8 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
+import { CourtActivationRequestsAdminScreen } from '../courts/CourtActivationRequestsAdminScreen';
 import { CourtOwnerApplicationsAdminScreen } from '../courts/CourtOwnerApplicationsAdminScreen';
+import { CourtsAdminSearchScreen } from '../courts/CourtsAdminSearchScreen';
 import { ChangePasswordScreen } from '../identity/ChangePasswordScreen';
 import { InvitationsInboxScreen } from '../invitations/InvitationsInboxScreen';
 import { NotificationsInboxScreen } from '../notifications/NotificationsInboxScreen';
@@ -19,6 +21,8 @@ export type ProfileStackParamList = {
   Notifications: undefined;
   ChangePassword: undefined;
   CourtOwnerApplicationsAdmin: undefined;
+  CourtActivationRequestsAdmin: undefined;
+  CourtsAdminSearch: undefined;
 };
 
 const Stack = createNativeStackNavigator<ProfileStackParamList>();
@@ -42,6 +46,16 @@ export function ProfileStack() {
         name="CourtOwnerApplicationsAdmin"
         component={CourtOwnerApplicationsAdminScreen}
         options={{ headerShown: true, title: 'Solicitudes de dueño' }}
+      />
+      <Stack.Screen
+        name="CourtActivationRequestsAdmin"
+        component={CourtActivationRequestsAdminScreen}
+        options={{ headerShown: true, title: 'Solicitudes de activación' }}
+      />
+      <Stack.Screen
+        name="CourtsAdminSearch"
+        component={CourtsAdminSearchScreen}
+        options={{ headerShown: true, title: 'Buscar canchas' }}
       />
     </Stack.Navigator>
   );

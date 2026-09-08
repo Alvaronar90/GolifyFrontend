@@ -1,5 +1,15 @@
 import { apiFetch } from '../../shared/api/httpClient';
-import type { Match, MatchResultRequest, StandingsEntry, Tournament, TournamentDetail, TournamentFormRequest, TournamentsPage } from './types';
+import type {
+  Match,
+  MatchResultRequest,
+  MatchScheduleRequest,
+  MineTournamentItem,
+  StandingsEntry,
+  Tournament,
+  TournamentDetail,
+  TournamentFormRequest,
+  TournamentsPage,
+} from './types';
 
 export function crearTorneo(datos: TournamentFormRequest): Promise<Tournament> {
   return apiFetch<Tournament>('/tournaments', {
@@ -10,14 +20,22 @@ export function crearTorneo(datos: TournamentFormRequest): Promise<Tournament> {
 
 interface BuscarTorneosParams {
   ciudad?: string;
+  nombre?: string;
+  categoria?: string;
   cursor?: string;
   limit?: number;
 }
 
-export function buscarTorneos({ ciudad, cursor, limit }: BuscarTorneosParams): Promise<TournamentsPage> {
+export function buscarTorneos({ ciudad, nombre, categoria, cursor, limit }: BuscarTorneosParams): Promise<TournamentsPage> {
   const params = new URLSearchParams();
   if (ciudad) {
     params.set('ciudad', ciudad);
+  }
+  if (nombre) {
+    params.set('nombre', nombre);
+  }
+  if (categoria) {
+    params.set('categoria', categoria);
   }
   if (cursor) {
     params.set('cursor', cursor);
@@ -33,8 +51,8 @@ export function obtenerTorneo(id: string): Promise<TournamentDetail> {
   return apiFetch<TournamentDetail>(`/tournaments/${id}`);
 }
 
-export function obtenerMisTorneos(): Promise<{ items: Tournament[] }> {
-  return apiFetch<{ items: Tournament[] }>('/tournaments/mine');
+export function obtenerMisTorneos(): Promise<{ items: MineTournamentItem[] }> {
+  return apiFetch<{ items: MineTournamentItem[] }>('/tournaments/mine');
 }
 
 export function editarTorneo(id: string, datos: TournamentFormRequest): Promise<Tournament> {
@@ -69,4 +87,11 @@ export function registrarResultado(id: string, partidoId: string, datos: MatchRe
 
 export function obtenerTabla(id: string): Promise<{ items: StandingsEntry[] }> {
   return apiFetch<{ items: StandingsEntry[] }>(`/tournaments/${id}/standings`);
+}
+
+export function asignarHorarioPartido(id: string, partidoId: string, datos: MatchScheduleRequest): Promise<Match> {
+  return apiFetch<Match>(`/tournaments/${id}/matches/${partidoId}/schedule`, {
+    method: 'PATCH',
+    body: JSON.stringify(datos),
+  });
 }

@@ -27,6 +27,8 @@ const TORNEO = {
   fechaInicio: '2026-09-01T00:00:00Z',
   cupoMaximoEquipos: 8,
   estado: 'ABIERTO',
+  formato: 'ELIMINACION_SIMPLE',
+  categoria: 'RECREATIVO',
   equiposInscritos: 0,
 };
 
@@ -36,14 +38,31 @@ describe('MyTournamentsScreen', () => {
     useSessionStore.setState({ sesion: SESION, hidratada: true });
   });
 
-  it('muestra los torneos propios', async () => {
-    obtenerMisTorneosMock.mockResolvedValue({ items: [TORNEO] });
+  it('muestra los torneos organizados', async () => {
+    obtenerMisTorneosMock.mockResolvedValue({ items: [{ torneo: TORNEO, roles: ['ORGANIZADOR'] }] });
 
-    const { getByTestId } = await renderWithProviders(<MyTournamentsScreen />);
+    const { getByTestId, getByText } = await renderWithProviders(<MyTournamentsScreen />);
 
     await waitFor(() => {
       expect(getByTestId('mi-torneo-tn1')).toBeTruthy();
+      expect(getByText(/Organizador/)).toBeTruthy();
     });
+  });
+
+  it('muestra un torneo donde participa vía equipo como inscrito', async () => {
+    obtenerMisTorneosMock.mockResolvedValue({ items: [{ torneo: TORNEO, roles: ['INSCRITO'] }] });
+
+    const { getByText } = await renderWithProviders(<MyTournamentsScreen />);
+
+    await waitFor(() => expect(getByText(/Inscrito/)).toBeTruthy());
+  });
+
+  it('muestra ambos roles cuando organiza y también tiene un equipo inscrito', async () => {
+    obtenerMisTorneosMock.mockResolvedValue({ items: [{ torneo: TORNEO, roles: ['ORGANIZADOR', 'INSCRITO'] }] });
+
+    const { getByText } = await renderWithProviders(<MyTournamentsScreen />);
+
+    await waitFor(() => expect(getByText(/Organizador y Inscrito/)).toBeTruthy());
   });
 
   it('estado vacío cuando no organiza ningún torneo', async () => {

@@ -6,13 +6,15 @@ import { SegmentedButtons } from 'react-native-paper';
 
 import { CIUDADES_DISPONIBLES } from '../shared/catalog';
 import { AppButton } from '../shared/components/Button';
+import { AppTextField } from '../shared/components/Input';
 import { EmptyState } from '../shared/components/EmptyState';
 import { ErrorState } from '../shared/components/ErrorState';
 import { LoadingState } from '../shared/components/LoadingState';
+import { useSessionStore } from '../shared/session/sessionStore';
 import { spacing } from '../shared/theme/theme';
 import { useMySubscription } from '../subscriptions/hooks/useMySubscription';
 import { useTournamentsSearch } from './hooks/useTournamentsSearch';
-import type { Tournament } from './api/types';
+import type { CategoriaTorneo, Tournament } from './api/types';
 import type { TournamentsStackParamList } from './TournamentsStack';
 
 const ETIQUETA_FORMATO: Record<string, string> = {
@@ -20,19 +22,31 @@ const ETIQUETA_FORMATO: Record<string, string> = {
   TODOS_CONTRA_TODOS: 'Todos contra todos',
 };
 
-/** Mismo criterio de gating que TeamsSearchScreen: "Crear torneo" solo con Premium activo, el 403
- * del backend sigue siendo la verificación real. */
+const CATEGORIAS: { value: CategoriaTorneo | 'TODAS'; label: string }[] = [
+  { value: 'TODAS', label: 'Todas' },
+  { value: 'ENTRENAMIENTO', label: 'Entrenamiento' },
+  { value: 'RECREATIVO', label: 'Recreativo' },
+  { value: 'COMPETITIVO', label: 'Competitivo' },
+];
+
+/** "Crear torneo" se muestra con Premium activo o con rol `DUENO_CANCHA` (contrato de
+ * `torneos-listado-creacion`) — el 403 del backend sigue siendo la verificación real. Filtros
+ * nuevos: `categoria` y `nombre` (búsqueda libre). */
 export function TournamentsSearchScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<TournamentsStackParamList>>();
+  const rol = useSessionStore((state) => state.sesion?.rol);
   const [ciudad, setCiudad] = useState<string | undefined>(undefined);
+  const [categoria, setCategoria] = useState<CategoriaTorneo | undefined>(undefined);
+  const [nombre, setNombre] = useState('');
 
   const suscripcion = useMySubscription();
-  const busqueda = useTournamentsSearch(ciudad);
+  const puedeCrear = rol === 'DUENO_CANCHA' || suscripcion.data?.tienePremium;
+  const busqueda = useTournamentsSearch({ ciudad, categoria, nombre: nombre.trim() || undefined });
   const torneos = busqueda.data?.pages.flatMap((pagina) => pagina.items) ?? [];
 
   return (
     <View style={styles.container}>
-      {suscripcion.data?.tienePremium ? (
+      {puedeCrear ? (
         <AppButton
           variant="primary"
           testID="torneos-crear"
@@ -46,10 +60,19 @@ export function TournamentsSearchScreen() {
         Mis torneos
       </AppButton>
 
+      <AppTextField testID="torneos-buscar-nombre" label="Buscar por nombre" value={nombre} onChangeText={setNombre} />
+
       <SegmentedButtons
         value={ciudad ?? 'TODAS'}
         onValueChange={(valor) => setCiudad(valor === 'TODAS' ? undefined : valor)}
         buttons={[{ value: 'TODAS', label: 'Todas' }, ...CIUDADES_DISPONIBLES.map((opcion) => ({ value: opcion.ciudad, label: opcion.ciudad }))]}
+        style={styles.filtro}
+      />
+
+      <SegmentedButtons
+        value={categoria ?? 'TODAS'}
+        onValueChange={(valor) => setCategoria(valor === 'TODAS' ? undefined : (valor as CategoriaTorneo))}
+        buttons={CATEGORIAS}
         style={styles.filtro}
       />
 

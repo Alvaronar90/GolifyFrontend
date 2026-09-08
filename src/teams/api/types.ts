@@ -2,6 +2,7 @@
 
 export type EstadoEquipo = 'ACTIVO' | 'DISUELTO';
 export type RolEnEquipo = 'CAPITAN' | 'MIEMBRO';
+export type CategoriaEquipo = 'ENTRENAMIENTO' | 'RECREATIVO' | 'COMPETITIVO';
 
 export interface Team {
   id: string;
@@ -12,6 +13,8 @@ export interface Team {
   descripcion: string | null;
   ciudad: string;
   departamento: string;
+  categoria: CategoriaEquipo;
+  escudoUrl: string | null;
   estado: EstadoEquipo;
   visibleEnBusqueda: boolean;
   creadoEn: string;
@@ -40,6 +43,7 @@ export interface TeamFormRequest {
   descripcion?: string;
   ciudad: string;
   departamento: string;
+  categoria: CategoriaEquipo;
 }
 
 export interface TeamsPage {

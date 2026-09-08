@@ -17,6 +17,8 @@ editar `nombre` (obligatorio), `ciudad`, `departamento` y `nivelPreferido` (opci
 la pantalla SHALL mostrar un estado "completa tu perfil" en lugar de tratarlo como un error. La edad
 (`edad`) SHALL mostrarse de solo lectura, sin campo editable. Un intento de guardar sin `nombre`
 MUST bloquearse en el cliente antes de llamar al backend (validación espejo del `400` del servidor).
+Para un usuario con rol `DUENO_CANCHA`, el campo `nivelPreferido` MUST NOT mostrarse — es un dato de
+jugador sin sentido para ese rol.
 
 #### Scenario: Primera visita sin perfil creado
 - **GIVEN** un usuario autenticado cuyo `GET /players/me` devuelve todos los campos opcionales en `null`
@@ -45,6 +47,28 @@ MUST bloquearse en el cliente antes de llamar al backend (validación espejo del
 #### Scenario: Carga inicial del perfil
 - **WHEN** la pantalla "Mi perfil" se abre y `GET /players/me` todavía no respondió
 - **THEN** se muestra un indicador de carga en lugar de un formulario vacío o con datos parciales
+
+#### Scenario: Dueño de cancha no ve el campo de nivel preferido
+- **GIVEN** un usuario autenticado con rol `DUENO_CANCHA`
+- **WHEN** abre la pantalla "Mi perfil"
+- **THEN** no ve el campo `nivelPreferido`, el resto del formulario se comporta igual que para cualquier otro rol
+
+### Requirement: Menú de perfil ajustado por rol
+**Repos afectados:** Frontend
+
+La pantalla "Mi perfil" SHALL ocultar las opciones "Mis invitaciones" y "Mi plan" para un usuario
+con rol `DUENO_CANCHA` — ninguna de las dos le aplica a ese rol. "Cambiar contraseña" y la subida de
+foto de perfil SHALL permanecer visibles para todos los roles, sin cambios.
+
+#### Scenario: Dueño de cancha no ve "Mis invitaciones" ni "Mi plan"
+- **GIVEN** un usuario autenticado con rol `DUENO_CANCHA`
+- **WHEN** abre la pantalla "Mi perfil"
+- **THEN** no ve los botones "Mis invitaciones" ni "Mi plan", pero sí ve "Cambiar contraseña"
+
+#### Scenario: Otros roles siguen viendo el menú completo
+- **GIVEN** un usuario autenticado con un rol distinto de `DUENO_CANCHA`
+- **WHEN** abre la pantalla "Mi perfil"
+- **THEN** ve "Mis invitaciones" y "Mi plan" como hoy
 
 ### Requirement: Consulta del perfil de otro jugador
 **Repos afectados:** Frontend

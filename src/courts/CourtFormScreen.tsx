@@ -1,17 +1,26 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { ScrollView, StyleSheet } from 'react-native';
-import { HelperText, Text } from 'react-native-paper';
+import { Dialog, HelperText, Text } from 'react-native-paper';
 
 import { ApiError } from '../shared/api/httpClient';
 import { AppButton } from '../shared/components/Button';
+import { AppModal } from '../shared/components/AppModal';
 import { AppTextField } from '../shared/components/Input';
 import { EmptyState } from '../shared/components/EmptyState';
 import { LoadingState } from '../shared/components/LoadingState';
 import { UbicacionSelect, type UbicacionValue } from '../locations/components/UbicacionSelect';
 import { spacing } from '../shared/theme/theme';
+import {
+  HorarioAtencionEditor,
+  horarioDesdeLista,
+  horarioTieneRangoInvalido,
+  horarioVacio,
+  listaDesdeHorario,
+  type HorarioSemanal,
+} from './components/HorarioAtencionEditor';
 import { useCourt } from './hooks/useCourt';
 import { useRegisterCourt } from './hooks/useRegisterCourt';
 import { useUpdateCourt } from './hooks/useUpdateCourt';
@@ -37,6 +46,9 @@ export function CourtFormScreen() {
   const registrar = useRegisterCourt();
   const editar = useUpdateCourt(canchaId ?? '');
   const perfilYaCargado = useRef(false);
+  const [horario, setHorario] = useState<HorarioSemanal>(horarioVacio());
+  const [horarioInvalido, setHorarioInvalido] = useState(false);
+  const [mostrarCreada, setMostrarCreada] = useState(false);
 
   const {
     control,
@@ -61,6 +73,7 @@ export function CourtFormScreen() {
         departamentoId: cancha.departamentoId,
         municipioId: cancha.municipioId,
       });
+      setHorario(horarioDesdeLista(cancha.horarioAtencion));
       perfilYaCargado.current = true;
     }
   }, [canchaId, canchaExistente.data, reset]);
@@ -79,6 +92,11 @@ export function CourtFormScreen() {
     if (valores.departamentoId == null || valores.municipioId == null) {
       return;
     }
+    if (horarioTieneRangoInvalido(horario)) {
+      setHorarioInvalido(true);
+      return;
+    }
+    setHorarioInvalido(false);
     try {
       await mutacion.mutateAsync({
         nombre: valores.nombre,
@@ -86,8 +104,13 @@ export function CourtFormScreen() {
         direccion: valores.direccion,
         departamentoId: valores.departamentoId,
         municipioId: valores.municipioId,
+        horarioAtencion: listaDesdeHorario(horario),
       });
-      navigation.goBack();
+      if (canchaId) {
+        navigation.goBack();
+      } else {
+        setMostrarCreada(true);
+      }
     } catch {
       // El error ya queda reflejado en mutacion.error, mostrado más abajo.
     }
@@ -160,6 +183,13 @@ export function CourtFormScreen() {
         </HelperText>
       ) : null}
 
+      <HorarioAtencionEditor value={horario} onChange={setHorario} />
+      {horarioInvalido ? (
+        <HelperText type="error" visible testID="cancha-form-horario-error">
+          Revisá los horarios: la hora de inicio debe ser anterior a la de fin.
+        </HelperText>
+      ) : null}
+
       {mutacion.isError ? (
         <Text variant="bodyMedium" style={styles.mensajeError}>
           {mensajeError(mutacion.error)}
@@ -176,6 +206,35 @@ export function CourtFormScreen() {
       >
         Guardar
       </AppButton>
+
+      <AppModal
+        visible={mostrarCreada}
+        onDismiss={() => {
+          setMostrarCreada(false);
+          navigation.goBack();
+        }}
+        testID="cancha-form-creada-modal"
+      >
+        <Dialog.Title>Cancha creada</Dialog.Title>
+        <Dialog.Content>
+          <Text variant="bodyMedium">
+            Tu cancha fue creada y quedó pendiente de activación. Solicitá la activación desde el panel de tus
+            canchas.
+          </Text>
+        </Dialog.Content>
+        <Dialog.Actions>
+          <AppButton
+            variant="primary"
+            testID="cancha-form-creada-modal-boton"
+            onPress={() => {
+              setMostrarCreada(false);
+              navigation.goBack();
+            }}
+          >
+            Entendido
+          </AppButton>
+        </Dialog.Actions>
+      </AppModal>
     </ScrollView>
   );
 }

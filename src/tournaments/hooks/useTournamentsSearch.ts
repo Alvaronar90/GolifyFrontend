@@ -1,12 +1,19 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 
 import { buscarTorneos } from '../api/tournamentsApi';
+import type { CategoriaTorneo } from '../api/types';
+
+export interface FiltrosBusquedaTorneos {
+  ciudad?: string;
+  nombre?: string;
+  categoria?: CategoriaTorneo;
+}
 
 /** Mismo patrón de cursor que useTeamsSearch/useCourtsSearch. */
-export function useTournamentsSearch(ciudad?: string) {
+export function useTournamentsSearch(filtros: FiltrosBusquedaTorneos) {
   return useInfiniteQuery({
-    queryKey: ['tournaments', 'search', ciudad],
-    queryFn: ({ pageParam }) => buscarTorneos({ ciudad, cursor: pageParam ?? undefined }),
+    queryKey: ['tournaments', 'search', filtros],
+    queryFn: ({ pageParam }) => buscarTorneos({ ...filtros, cursor: pageParam ?? undefined }),
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (ultimaPagina) => ultimaPagina.siguienteCursor ?? undefined,
   });

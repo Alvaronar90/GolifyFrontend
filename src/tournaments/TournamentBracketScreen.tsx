@@ -3,6 +3,7 @@ import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 
+import { AppButton } from '../shared/components/Button';
 import { AppCard } from '../shared/components/Card';
 import { EmptyState } from '../shared/components/EmptyState';
 import { ErrorState } from '../shared/components/ErrorState';
@@ -13,6 +14,17 @@ import { useTournament } from './hooks/useTournament';
 import { useTournamentMatches } from './hooks/useTournamentMatches';
 import type { Match } from './api/types';
 import type { TournamentsStackParamList } from './TournamentsStack';
+
+function formatearHorario(match: Match): string | null {
+  if (!match.canchaId || !match.inicio || !match.fin) {
+    return null;
+  }
+  const inicio = new Date(match.inicio);
+  const fin = new Date(match.fin);
+  const mismoDia = inicio.toDateString() === fin.toDateString();
+  const horaFin = fin.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  return `${inicio.toLocaleDateString()} ${inicio.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} - ${mismoDia ? '' : fin.toLocaleDateString() + ' '}${horaFin}`;
+}
 
 /** Cuadro/calendario sin diagrama gráfico (D1 de design.md): secciones verticales por ronda para
  * eliminación simple, lista plana para todos contra todos — legible sin scroll horizontal. */
@@ -61,8 +73,13 @@ export function TournamentBracketScreen() {
     }
   }
 
+  function abrirHorario(partido: Match) {
+    navigation.navigate('MatchSchedule', { tournamentId: params.tournamentId, partidoId: partido.id });
+  }
+
   function tarjetaPartido(partido: Match) {
     const operable = puedeCargarResultado(partido);
+    const horario = formatearHorario(partido);
     return (
       <AppCard key={partido.id} testID={`cuadro-partido-${partido.id}`} style={styles.tarjeta} onPress={operable ? () => abrirPartido(partido) : undefined}>
         <AppCard.Content>
@@ -78,6 +95,20 @@ export function TournamentBracketScreen() {
             <Text variant="bodySmall" style={styles.aviso}>
               Tocá para cargar el resultado
             </Text>
+          ) : null}
+          {horario ? (
+            <Text variant="bodySmall" testID={`cuadro-partido-${partido.id}-horario`}>
+              {horario}
+            </Text>
+          ) : null}
+          {operable ? (
+            <AppButton
+              variant="ghost"
+              testID={`cuadro-partido-${partido.id}-asignar-horario`}
+              onPress={() => abrirHorario(partido)}
+            >
+              {horario ? 'Editar horario' : 'Asignar horario'}
+            </AppButton>
           ) : null}
         </AppCard.Content>
       </AppCard>

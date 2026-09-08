@@ -248,23 +248,25 @@ export function MyProfileScreen() {
         }}
       />
 
-      <Controller
-        control={control}
-        name="nivelPreferido"
-        render={({ field }) => (
-          <View style={styles.campo}>
-            <SegmentedButtons
-              value={field.value}
-              onValueChange={(valor) => field.onChange(valor as NivelPreferido)}
-              buttons={[
-                { value: 'PRINCIPIANTE', label: 'Principiante' },
-                { value: 'INTERMEDIO', label: 'Intermedio' },
-                { value: 'AVANZADO', label: 'Avanzado' },
-              ]}
-            />
-          </View>
-        )}
-      />
+      {rol !== 'DUENO_CANCHA' ? (
+        <Controller
+          control={control}
+          name="nivelPreferido"
+          render={({ field }) => (
+            <View style={styles.campo}>
+              <SegmentedButtons
+                value={field.value}
+                onValueChange={(valor) => field.onChange(valor as NivelPreferido)}
+                buttons={[
+                  { value: 'PRINCIPIANTE', label: 'Principiante' },
+                  { value: 'INTERMEDIO', label: 'Intermedio' },
+                  { value: 'AVANZADO', label: 'Avanzado' },
+                ]}
+              />
+            </View>
+          )}
+        />
+      ) : null}
 
       {actualizar.isError ? (
         <Text variant="bodyMedium" style={styles.mensajeError}>
@@ -283,23 +285,27 @@ export function MyProfileScreen() {
         Guardar
       </AppButton>
 
-      <AppButton
-        variant="outline"
-        testID="perfil-mis-invitaciones"
-        onPress={() => navigation.navigate('InvitationsInbox')}
-        style={styles.boton}
-      >
-        Mis invitaciones
-      </AppButton>
+      {rol !== 'DUENO_CANCHA' ? (
+        <AppButton
+          variant="outline"
+          testID="perfil-mis-invitaciones"
+          onPress={() => navigation.navigate('InvitationsInbox')}
+          style={styles.boton}
+        >
+          Mis invitaciones
+        </AppButton>
+      ) : null}
 
-      <AppButton
-        variant="outline"
-        testID="perfil-mi-plan"
-        onPress={() => navigation.navigate('MySubscription')}
-        style={styles.boton}
-      >
-        Mi plan
-      </AppButton>
+      {rol !== 'DUENO_CANCHA' ? (
+        <AppButton
+          variant="outline"
+          testID="perfil-mi-plan"
+          onPress={() => navigation.navigate('MySubscription')}
+          style={styles.boton}
+        >
+          Mi plan
+        </AppButton>
+      ) : null}
 
       <AppButton
         variant="outline"
@@ -329,6 +335,28 @@ export function MyProfileScreen() {
           style={styles.boton}
         >
           Solicitudes de dueño de cancha
+        </AppButton>
+      ) : null}
+
+      {rol === 'ADMIN' ? (
+        <AppButton
+          variant="outline"
+          testID="perfil-admin-solicitudes-activacion"
+          onPress={() => navigation.navigate('CourtActivationRequestsAdmin')}
+          style={styles.boton}
+        >
+          Solicitudes de activación de cancha
+        </AppButton>
+      ) : null}
+
+      {rol === 'ADMIN' ? (
+        <AppButton
+          variant="outline"
+          testID="perfil-admin-buscar-canchas"
+          onPress={() => navigation.navigate('CourtsAdminSearch')}
+          style={styles.boton}
+        >
+          Buscar canchas
         </AppButton>
       ) : null}
 

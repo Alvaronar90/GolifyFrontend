@@ -16,6 +16,8 @@ const obtenerMisCanchasMock = courtsApi.obtenerMisCanchas as jest.Mock;
 const cambiarEstadoCanchaMock = courtsApi.cambiarEstadoCancha as jest.Mock;
 const obtenerMiSolicitudDuenoMock = courtsApi.obtenerMiSolicitudDueno as jest.Mock;
 const enviarSolicitudDuenoMock = courtsApi.enviarSolicitudDueno as jest.Mock;
+const obtenerMiSolicitudActivacionMock = courtsApi.obtenerMiSolicitudActivacion as jest.Mock;
+const enviarSolicitudActivacionMock = courtsApi.enviarSolicitudActivacion as jest.Mock;
 
 const SESION_DUENO = {
   accessToken: 'a.b.c',
@@ -36,11 +38,14 @@ const CANCHA_ACTIVA = {
   municipioId: 2874,
   municipioNombre: 'Pasto',
   estado: 'ACTIVA',
+  horarioAtencion: [],
   creadoEn: '2026-01-01T00:00:00Z',
   duenoUsuarioId: 'u1',
   duenoNombre: 'Dueño',
   duenoFotoUrl: null,
 };
+
+const CANCHA_INACTIVA = { ...CANCHA_ACTIVA, id: 'c2', estado: 'INACTIVA' as const };
 
 describe('MyCourtsScreen', () => {
   beforeEach(() => {
@@ -85,6 +90,43 @@ describe('MyCourtsScreen', () => {
       expect(cambiarEstadoCanchaMock).toHaveBeenCalledWith('c1', 'INACTIVA');
       expect(getByText('Inactiva')).toBeTruthy();
     });
+  });
+
+  it('cancha inactiva sin solicitud muestra el botón de solicitar activación', async () => {
+    obtenerMisCanchasMock.mockResolvedValue({ items: [CANCHA_INACTIVA] });
+    obtenerMiSolicitudActivacionMock.mockRejectedValue(new ApiError(404, 'No existe solicitud'));
+    enviarSolicitudActivacionMock.mockResolvedValue({ id: 's1', canchaId: 'c2', estado: 'PENDIENTE', creadoEn: '2026-01-01T00:00:00Z' });
+
+    const { getByTestId } = await renderWithProviders(<MyCourtsScreen />);
+    await waitFor(() => expect(getByTestId('cancha-mia-solicitar-activacion-c2')).toBeTruthy());
+
+    await fireEvent.press(getByTestId('cancha-mia-solicitar-activacion-c2'));
+
+    await waitFor(() => expect(enviarSolicitudActivacionMock).toHaveBeenCalled());
+  });
+
+  it('cancha inactiva con solicitud pendiente muestra "En revisión" sin acción', async () => {
+    obtenerMisCanchasMock.mockResolvedValue({ items: [CANCHA_INACTIVA] });
+    obtenerMiSolicitudActivacionMock.mockResolvedValue({ id: 's1', canchaId: 'c2', estado: 'PENDIENTE', creadoEn: '2026-01-01T00:00:00Z' });
+
+    const { getByTestId } = await renderWithProviders(<MyCourtsScreen />);
+
+    await waitFor(() => expect(getByTestId('cancha-mia-activacion-pendiente-c2')).toBeTruthy());
+    expect(getByTestId('cancha-mia-activacion-pendiente-c2').props.accessibilityState?.disabled).toBe(true);
+  });
+
+  it('cancha inactiva con solicitud rechazada permite reenviarla', async () => {
+    obtenerMisCanchasMock.mockResolvedValue({ items: [CANCHA_INACTIVA] });
+    obtenerMiSolicitudActivacionMock.mockResolvedValue({ id: 's1', canchaId: 'c2', estado: 'RECHAZADO', creadoEn: '2026-01-01T00:00:00Z' });
+    enviarSolicitudActivacionMock.mockResolvedValue({ id: 's2', canchaId: 'c2', estado: 'PENDIENTE', creadoEn: '2026-01-02T00:00:00Z' });
+
+    const { getByTestId, getByText } = await renderWithProviders(<MyCourtsScreen />);
+    await waitFor(() => expect(getByTestId('cancha-mia-solicitar-activacion-c2')).toBeTruthy());
+    expect(getByText('Reenviar solicitud')).toBeTruthy();
+
+    await fireEvent.press(getByTestId('cancha-mia-solicitar-activacion-c2'));
+
+    await waitFor(() => expect(enviarSolicitudActivacionMock).toHaveBeenCalled());
   });
 
   it('error de red muestra mensaje con opción de reintentar', async () => {

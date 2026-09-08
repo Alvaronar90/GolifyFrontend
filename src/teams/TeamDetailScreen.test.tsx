@@ -1,4 +1,5 @@
 import { fireEvent, waitFor } from '@testing-library/react-native';
+import * as ImagePicker from 'expo-image-picker';
 
 import { useSessionStore } from '../shared/session/sessionStore';
 import { renderWithProviders } from '../shared/testUtils/renderWithProviders';
@@ -12,11 +13,24 @@ jest.mock('@react-navigation/native', () => ({
   useNavigation: () => ({ navigate: jest.fn() }),
   useRoute: () => ({ params: { teamId: 't1' } }),
 }));
+jest.mock('expo-image-picker', () => ({
+  requestMediaLibraryPermissionsAsync: jest.fn(),
+  launchImageLibraryAsync: jest.fn(),
+  MediaTypeOptions: { Images: 'Images' },
+}));
 
 const obtenerEquipoMock = teamsApi.obtenerEquipo as jest.Mock;
 const salirDeEquipoMock = teamsApi.salirDeEquipo as jest.Mock;
 const expulsarMiembroMock = teamsApi.expulsarMiembro as jest.Mock;
 const disolverEquipoMock = teamsApi.disolverEquipo as jest.Mock;
+const subirEscudoEquipoMock = teamsApi.subirEscudoEquipo as jest.Mock;
+const requestPermisoMock = ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock;
+const launchGaleriaMock = ImagePicker.launchImageLibraryAsync as jest.Mock;
+
+const IMAGEN_SELECCIONADA = {
+  canceled: false,
+  assets: [{ uri: 'file://escudo.jpg', fileName: 'escudo.jpg', mimeType: 'image/jpeg' }],
+};
 
 function equipoDetalle(overrides: Partial<Record<string, unknown>> = {}, miembros: any[] = []) {
   return {
@@ -29,6 +43,8 @@ function equipoDetalle(overrides: Partial<Record<string, unknown>> = {}, miembro
       descripcion: null,
       ciudad: 'Pasto',
       departamento: 'Nariño',
+      categoria: 'RECREATIVO',
+      escudoUrl: null,
       estado: 'ACTIVO',
       visibleEnBusqueda: true,
       creadoEn: '2026-08-01T00:00:00Z',
@@ -46,6 +62,61 @@ describe('TeamDetailScreen', () => {
   beforeEach(() => {
     jest.resetAllMocks();
     useSessionStore.setState({ sesion: SESION_MIEMBRO, hidratada: true });
+    requestPermisoMock.mockResolvedValue({ granted: true });
+  });
+
+  it('muestra la categoría del equipo', async () => {
+    obtenerEquipoMock.mockResolvedValue(equipoDetalle({ categoria: 'COMPETITIVO' }, []));
+
+    const { getByText } = await renderWithProviders(<TeamDetailScreen />);
+
+    await waitFor(() => expect(getByText('Categoría: Competitivo')).toBeTruthy());
+  });
+
+  it('un miembro no capitán no ve la opción de cambiar el escudo', async () => {
+    obtenerEquipoMock.mockResolvedValue(
+      equipoDetalle({}, [
+        { usuarioId: 'u1', nombre: 'Ana', fotoUrl: null, rol: 'CAPITAN' },
+        { usuarioId: 'u2', nombre: 'Luis', fotoUrl: null, rol: 'MIEMBRO' },
+      ]),
+    );
+
+    const { getByTestId, queryByTestId } = await renderWithProviders(<TeamDetailScreen />);
+    await waitFor(() => expect(getByTestId('equipo-salir')).toBeTruthy());
+
+    expect(queryByTestId('equipo-cambiar-escudo')).toBeNull();
+  });
+
+  it('el capitán sube un nuevo escudo', async () => {
+    useSessionStore.setState({ sesion: SESION_CAPITAN, hidratada: true });
+    obtenerEquipoMock.mockResolvedValue(equipoDetalle({}, [{ usuarioId: 'u1', nombre: 'Ana', fotoUrl: null, rol: 'CAPITAN' }]));
+    launchGaleriaMock.mockResolvedValue(IMAGEN_SELECCIONADA);
+    subirEscudoEquipoMock.mockResolvedValue({ ...equipoDetalle().equipo, escudoUrl: 'https://cdn.test/escudo.jpg' });
+
+    const { getByTestId } = await renderWithProviders(<TeamDetailScreen />);
+    await waitFor(() => expect(getByTestId('equipo-cambiar-escudo')).toBeTruthy());
+
+    await fireEvent.press(getByTestId('equipo-cambiar-escudo'));
+
+    await waitFor(() => {
+      expect(subirEscudoEquipoMock).toHaveBeenCalledWith('t1', { uri: 'file://escudo.jpg', nombre: 'escudo.jpg', tipo: 'image/jpeg' });
+    });
+  });
+
+  it('formato de escudo no soportado muestra un mensaje específico', async () => {
+    useSessionStore.setState({ sesion: SESION_CAPITAN, hidratada: true });
+    obtenerEquipoMock.mockResolvedValue(equipoDetalle({}, [{ usuarioId: 'u1', nombre: 'Ana', fotoUrl: null, rol: 'CAPITAN' }]));
+    launchGaleriaMock.mockResolvedValue(IMAGEN_SELECCIONADA);
+    subirEscudoEquipoMock.mockRejectedValue(new ApiError(400, 'Formato no soportado'));
+
+    const { getByTestId, getByText } = await renderWithProviders(<TeamDetailScreen />);
+    await waitFor(() => expect(getByTestId('equipo-cambiar-escudo')).toBeTruthy());
+
+    await fireEvent.press(getByTestId('equipo-cambiar-escudo'));
+
+    await waitFor(() => {
+      expect(getByText('El archivo no es una imagen soportada o supera el tamaño máximo permitido.')).toBeTruthy();
+    });
   });
 
   it('muestra el roster completo con nombres', async () => {

@@ -5,7 +5,7 @@ import { MyTeamsScreen } from './MyTeamsScreen';
 import { TeamDetailScreen } from './TeamDetailScreen';
 import { TeamFormScreen } from './TeamFormScreen';
 import { TeamInvitationsScreen } from './TeamInvitationsScreen';
-import { TeamsSearchScreen } from './TeamsSearchScreen';
+import { TeamsHomeScreen } from './TeamsHomeScreen';
 
 export type TeamsStackParamList = {
   TeamsHome: undefined;
@@ -22,7 +22,7 @@ export function TeamsStack() {
   const headerOptions = useAppHeaderOptions();
   return (
     <Stack.Navigator screenOptions={{ ...headerOptions, headerShown: false }}>
-      <Stack.Screen name="TeamsHome" component={TeamsSearchScreen} />
+      <Stack.Screen name="TeamsHome" component={TeamsHomeScreen} />
       <Stack.Screen name="TeamDetail" component={TeamDetailScreen} options={{ headerShown: true, title: 'Equipo' }} />
       <Stack.Screen name="TeamForm" component={TeamFormScreen} options={{ headerShown: true, title: 'Equipo' }} />
       <Stack.Screen name="MyTeams" component={MyTeamsScreen} options={{ headerShown: true, title: 'Mis equipos' }} />

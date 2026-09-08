@@ -25,6 +25,8 @@ const EQUIPO_1 = {
   descripcion: null,
   ciudad: 'Pasto',
   departamento: 'Nariño',
+  categoria: 'RECREATIVO',
+  escudoUrl: null,
   estado: 'ACTIVO',
   visibleEnBusqueda: true,
   creadoEn: '2026-08-01T00:00:00Z',
@@ -73,6 +75,34 @@ describe('TeamsSearchScreen', () => {
     await waitFor(() => {
       expect(getByTestId('equipo-item-t1')).toBeTruthy();
       expect(getByTestId('equipo-item-t2')).toBeTruthy();
+    });
+  });
+
+  it('filtrar por categoría llama a la búsqueda con ese filtro', async () => {
+    buscarEquiposMock.mockResolvedValue({ items: [EQUIPO_1], siguienteCursor: null });
+
+    const { getByText } = await renderWithProviders(<TeamsSearchScreen />);
+    await waitFor(() => expect(buscarEquiposMock).toHaveBeenCalled());
+
+    await fireEvent.press(getByText('Competitivo'));
+
+    await waitFor(() => {
+      expect(buscarEquiposMock).toHaveBeenCalledWith(
+        expect.objectContaining({ categoria: 'COMPETITIVO' }),
+      );
+    });
+  });
+
+  it('buscar por nombre llama a la búsqueda con ese filtro', async () => {
+    buscarEquiposMock.mockResolvedValue({ items: [EQUIPO_1], siguienteCursor: null });
+
+    const { getByTestId } = await renderWithProviders(<TeamsSearchScreen />);
+    await waitFor(() => expect(buscarEquiposMock).toHaveBeenCalled());
+
+    await fireEvent.changeText(getByTestId('equipos-buscar-nombre'), 'Tigres');
+
+    await waitFor(() => {
+      expect(buscarEquiposMock).toHaveBeenCalledWith(expect.objectContaining({ nombre: 'Tigres' }));
     });
   });
 

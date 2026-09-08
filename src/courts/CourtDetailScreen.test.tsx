@@ -24,6 +24,7 @@ const CANCHA_BASE = {
   municipioId: 2874,
   municipioNombre: 'Pasto',
   estado: 'ACTIVA',
+  horarioAtencion: [],
   creadoEn: '2026-01-01T00:00:00Z',
   duenoUsuarioId: 'u1',
   duenoNombre: 'Ana',
@@ -54,6 +55,20 @@ describe('CourtDetailScreen', () => {
 
     await waitFor(() => {
       expect(getByText('Dueño de la cancha')).toBeTruthy();
+    });
+  });
+
+  it('muestra el horario de atención cuando está definido', async () => {
+    obtenerCanchaMock.mockResolvedValue({
+      ...CANCHA_BASE,
+      horarioAtencion: [{ diaSemana: 'LUNES', horaInicio: '08:00', horaFin: '22:00' }],
+    });
+
+    const { getByTestId, getByText } = await renderWithProviders(<CourtDetailScreen />);
+
+    await waitFor(() => {
+      expect(getByTestId('cancha-horario')).toBeTruthy();
+      expect(getByText('Lunes: 08:00 - 22:00')).toBeTruthy();
     });
   });
 

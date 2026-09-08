@@ -24,6 +24,8 @@ const EQUIPO_BASE = {
   descripcion: null,
   ciudad: 'Pasto',
   departamento: 'Nariño',
+  categoria: 'RECREATIVO',
+  escudoUrl: null,
   estado: 'ACTIVO',
   visibleEnBusqueda: true,
   creadoEn: '2026-08-01T00:00:00Z',

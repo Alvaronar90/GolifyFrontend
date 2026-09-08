@@ -28,6 +28,8 @@ const EQUIPO_EXISTENTE = {
   descripcion: null,
   ciudad: 'Pasto',
   departamento: 'Nariño',
+  categoria: 'RECREATIVO',
+  escudoUrl: null,
   estado: 'ACTIVO',
   visibleEnBusqueda: true,
   creadoEn: '2026-08-01T00:00:00Z',
@@ -54,8 +56,30 @@ describe('TeamFormScreen', () => {
         descripcion: undefined,
         ciudad: 'Pasto',
         departamento: 'Nariño',
+        categoria: 'RECREATIVO',
       });
       expect(mockReplace).toHaveBeenCalledWith('TeamDetail', { teamId: 't1' });
+    });
+  });
+
+  it('permite elegir una categoría distinta a la de por defecto', async () => {
+    mockUseRoute.mockReturnValue({ params: {} });
+    crearEquipoMock.mockResolvedValue(EQUIPO_EXISTENTE);
+
+    const { getByTestId, getByText } = await renderWithProviders(<TeamFormScreen />);
+
+    await fireEvent.changeText(getByTestId('equipo-form-nombre'), 'Los Tigres');
+    await fireEvent.press(getByText('Competitivo'));
+    await fireEvent.press(getByTestId('equipo-form-guardar'));
+
+    await waitFor(() => {
+      expect(crearEquipoMock).toHaveBeenCalledWith({
+        nombre: 'Los Tigres',
+        descripcion: undefined,
+        ciudad: 'Pasto',
+        departamento: 'Nariño',
+        categoria: 'COMPETITIVO',
+      });
     });
   });
 
@@ -100,6 +124,7 @@ describe('TeamFormScreen', () => {
         descripcion: undefined,
         ciudad: 'Pasto',
         departamento: 'Nariño',
+        categoria: 'RECREATIVO',
       });
     });
   });

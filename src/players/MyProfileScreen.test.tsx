@@ -265,6 +265,41 @@ describe('MyProfileScreen', () => {
     expect(queryByTestId('perfil-admin-suscripciones')).toBeNull();
   });
 
+  it('los botones de administración de canchas aparecen con rol ADMIN', async () => {
+    useSessionStore.setState({ sesion: { ...SESION_DE_PRUEBA, rol: 'ADMIN' }, hidratada: true, bienvenidaPendiente: false });
+    obtenerMiPerfilMock.mockResolvedValue(PERFIL_COMPLETO);
+
+    const { getByTestId } = await renderWithProviders(<MyProfileScreen />);
+
+    await waitFor(() => {
+      expect(getByTestId('perfil-admin-solicitudes-activacion')).toBeTruthy();
+      expect(getByTestId('perfil-admin-buscar-canchas')).toBeTruthy();
+    });
+  });
+
+  it('los botones de administración de canchas no aparecen para roles distintos de ADMIN', async () => {
+    obtenerMiPerfilMock.mockResolvedValue(PERFIL_COMPLETO);
+
+    const { getByTestId, queryByTestId } = await renderWithProviders(<MyProfileScreen />);
+
+    await waitFor(() => expect(getByTestId('perfil-mi-plan')).toBeTruthy());
+    expect(queryByTestId('perfil-admin-solicitudes-activacion')).toBeNull();
+    expect(queryByTestId('perfil-admin-buscar-canchas')).toBeNull();
+  });
+
+  it('un dueño de cancha no ve nivel preferido, "Mis invitaciones" ni "Mi plan"', async () => {
+    useSessionStore.setState({ sesion: { ...SESION_DE_PRUEBA, rol: 'DUENO_CANCHA' }, hidratada: true, bienvenidaPendiente: false });
+    obtenerMiPerfilMock.mockResolvedValue(PERFIL_COMPLETO);
+
+    const { getByTestId, queryByTestId, queryByText } = await renderWithProviders(<MyProfileScreen />);
+
+    await waitFor(() => expect(getByTestId('perfil-nombre')).toBeTruthy());
+    expect(queryByText('Principiante')).toBeNull();
+    expect(queryByTestId('perfil-mis-invitaciones')).toBeNull();
+    expect(queryByTestId('perfil-mi-plan')).toBeNull();
+    expect(getByTestId('perfil-cambiar-password')).toBeTruthy();
+  });
+
   describe('modal de bienvenida', () => {
     it('con bienvenidaPendiente=true muestra el modal una vez y limpia el flag', async () => {
       useSessionStore.setState({ sesion: SESION_DE_PRUEBA, hidratada: true, bienvenidaPendiente: true });

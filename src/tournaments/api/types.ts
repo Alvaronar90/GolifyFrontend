@@ -5,6 +5,10 @@ export type EstadoTorneo = 'ABIERTO' | 'SUSPENDIDO' | 'CANCELADO' | 'EN_CURSO' |
 
 export type FormatoTorneo = 'ELIMINACION_SIMPLE' | 'TODOS_CONTRA_TODOS';
 
+export type CategoriaTorneo = 'ENTRENAMIENTO' | 'RECREATIVO' | 'COMPETITIVO';
+
+export type RolEnTorneo = 'ORGANIZADOR' | 'INSCRITO';
+
 export interface Tournament {
   id: string;
   organizadorId: string;
@@ -18,7 +22,13 @@ export interface Tournament {
   cupoMaximoEquipos: number;
   estado: EstadoTorneo;
   formato: FormatoTorneo;
+  categoria: CategoriaTorneo;
   equiposInscritos: number;
+}
+
+export interface MineTournamentItem {
+  torneo: Tournament;
+  roles: RolEnTorneo[];
 }
 
 export interface InscribedTeam {
@@ -42,6 +52,7 @@ export interface TournamentFormRequest {
   fechaInicio: string;
   cupoMaximoEquipos: number;
   formato: FormatoTorneo;
+  categoria: CategoriaTorneo;
 }
 
 export interface TournamentsPage {
@@ -64,12 +75,21 @@ export interface Match {
   golesEquipoB: number | null;
   ganadorEquipoId: string | null;
   ganadorEquipoNombre: string | null;
+  canchaId: string | null;
+  inicio: string | null;
+  fin: string | null;
 }
 
 export interface MatchResultRequest {
   golesEquipoA: number;
   golesEquipoB: number;
   ganadorEquipoId?: string;
+}
+
+export interface MatchScheduleRequest {
+  canchaId: string;
+  inicio: string;
+  fin: string;
 }
 
 export interface StandingsEntry {

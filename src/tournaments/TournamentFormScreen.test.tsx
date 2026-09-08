@@ -32,6 +32,7 @@ const TORNEO_EXISTENTE = {
   cupoMaximoEquipos: 8,
   estado: 'ABIERTO',
   formato: 'ELIMINACION_SIMPLE',
+  categoria: 'RECREATIVO',
   equiposInscritos: 2,
 };
 
@@ -102,7 +103,7 @@ describe('TournamentFormScreen', () => {
     expect(queryByText('Todos contra todos')).toBeNull();
   });
 
-  it('403 muestra un mensaje explicando que se necesita Premium', async () => {
+  it('403 muestra un mensaje explicando el permiso necesario', async () => {
     mockUseRoute.mockReturnValue({ params: {} });
     crearTorneoMock.mockRejectedValue(new ApiError(403, 'Sin permiso'));
 
@@ -112,7 +113,23 @@ describe('TournamentFormScreen', () => {
     await fireEvent.press(getByTestId('torneo-form-guardar'));
 
     await waitFor(() => {
-      expect(getByText('Necesitás Premium para crear o editar torneos.')).toBeTruthy();
+      expect(getByText('Necesitás ser Premium o dueño de cancha para crear o editar torneos.')).toBeTruthy();
+    });
+  });
+
+  it('permite elegir una categoría distinta a la de por defecto', async () => {
+    mockUseRoute.mockReturnValue({ params: {} });
+    crearTorneoMock.mockResolvedValue(TORNEO_EXISTENTE);
+
+    const { getByTestId, getByText } = await renderWithProviders(<TournamentFormScreen />);
+
+    await fireEvent.changeText(getByTestId('torneo-form-nombre'), 'Copa Verano');
+    await fireEvent.press(getByText('Eliminación simple'));
+    await fireEvent.press(getByText('Competitivo'));
+    await fireEvent.press(getByTestId('torneo-form-guardar'));
+
+    await waitFor(() => {
+      expect(crearTorneoMock).toHaveBeenCalledWith(expect.objectContaining({ categoria: 'COMPETITIVO' }));
     });
   });
 

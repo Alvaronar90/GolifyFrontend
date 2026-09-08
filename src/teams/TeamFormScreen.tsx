@@ -15,12 +15,20 @@ import { spacing } from '../shared/theme/theme';
 import { useCreateTeam } from './hooks/useCreateTeam';
 import { useTeam } from './hooks/useTeam';
 import { useUpdateTeam } from './hooks/useUpdateTeam';
+import type { CategoriaEquipo } from './api/types';
 import type { TeamsStackParamList } from './TeamsStack';
+
+const CATEGORIAS: { value: CategoriaEquipo; label: string }[] = [
+  { value: 'ENTRENAMIENTO', label: 'Entrenamiento' },
+  { value: 'RECREATIVO', label: 'Recreativo' },
+  { value: 'COMPETITIVO', label: 'Competitivo' },
+];
 
 interface FormValues {
   nombre: string;
   descripcion: string;
   ciudad: string;
+  categoria: CategoriaEquipo;
 }
 
 /** Formulario compartido crear/editar (D2 de design.md, mismo patrón que CourtFormScreen):
@@ -40,7 +48,9 @@ export function TeamFormScreen() {
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<FormValues>({ defaultValues: { nombre: '', descripcion: '', ciudad: CIUDADES_DISPONIBLES[0].ciudad } });
+  } = useForm<FormValues>({
+    defaultValues: { nombre: '', descripcion: '', ciudad: CIUDADES_DISPONIBLES[0].ciudad, categoria: 'RECREATIVO' },
+  });
 
   useEffect(() => {
     if (teamId && equipoExistente.data?.equipo && !equipoYaCargado.current) {
@@ -49,6 +59,7 @@ export function TeamFormScreen() {
         nombre: equipo.equipo.nombre,
         descripcion: equipo.equipo.descripcion ?? '',
         ciudad: equipo.equipo.ciudad,
+        categoria: equipo.equipo.categoria,
       });
       equipoYaCargado.current = true;
     }
@@ -72,6 +83,7 @@ export function TeamFormScreen() {
         descripcion: valores.descripcion || undefined,
         ciudad: opcion.ciudad,
         departamento: opcion.departamento,
+        categoria: valores.categoria,
       });
       if (teamId) {
         navigation.goBack();
@@ -129,6 +141,19 @@ export function TeamFormScreen() {
         )}
       />
 
+      <Text variant="titleSmall" style={styles.etiquetaCategoria}>
+        Categoría
+      </Text>
+      <Controller
+        control={control}
+        name="categoria"
+        render={({ field }) => (
+          <View style={styles.campo} testID="equipo-form-categoria">
+            <SegmentedButtons value={field.value} onValueChange={field.onChange} buttons={CATEGORIAS} />
+          </View>
+        )}
+      />
+
       {mutacion.isError ? (
         <Text variant="bodyMedium" style={styles.mensajeError}>
           {mensajeError(mutacion.error)}
@@ -169,6 +194,9 @@ const styles = StyleSheet.create({
   },
   campo: {
     marginBottom: spacing.xs,
+  },
+  etiquetaCategoria: {
+    marginTop: spacing.xs,
   },
   mensajeError: {
     marginBottom: spacing.sm,

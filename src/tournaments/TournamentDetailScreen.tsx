@@ -31,6 +31,12 @@ const ETIQUETA_FORMATO: Record<string, string> = {
   TODOS_CONTRA_TODOS: 'Todos contra todos',
 };
 
+const ETIQUETA_CATEGORIA: Record<string, string> = {
+  ENTRENAMIENTO: 'Entrenamiento',
+  RECREATIVO: 'Recreativo',
+  COMPETITIVO: 'Competitivo',
+};
+
 const ESTADOS_CANCELABLES = ['ABIERTO', 'SUSPENDIDO', 'EN_CURSO'];
 const ESTADOS_CON_CUADRO = ['EN_CURSO', 'FINALIZADO'];
 
@@ -94,6 +100,9 @@ export function TournamentDetailScreen() {
       </Text>
       <Text variant="bodyMedium" testID="torneo-formato">
         Formato: {ETIQUETA_FORMATO[torneo.formato] ?? torneo.formato}
+      </Text>
+      <Text variant="bodyMedium" testID="torneo-categoria">
+        Categoría: {ETIQUETA_CATEGORIA[torneo.categoria] ?? torneo.categoria}
       </Text>
       <Text variant="bodyMedium">
         Equipos inscritos: {torneo.equiposInscritos}/{torneo.cupoMaximoEquipos}

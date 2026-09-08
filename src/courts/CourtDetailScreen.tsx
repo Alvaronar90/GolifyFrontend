@@ -7,6 +7,7 @@ import { EmptyState } from '../shared/components/EmptyState';
 import { ErrorState } from '../shared/components/ErrorState';
 import { LoadingState } from '../shared/components/LoadingState';
 import { spacing } from '../shared/theme/theme';
+import { ETIQUETAS_DIA_SEMANA } from './components/HorarioAtencionEditor';
 import { useCourt } from './hooks/useCourt';
 import type { CourtsStackParamList } from './CourtsStack';
 
@@ -49,6 +50,17 @@ export function CourtDetailScreen() {
         {cancha.municipioNombre}, {cancha.departamentoNombre}
       </Text>
 
+      {cancha.horarioAtencion.length > 0 ? (
+        <View style={styles.horario} testID="cancha-horario">
+          <Text variant="titleSmall">Horario de atención</Text>
+          {cancha.horarioAtencion.map((rango) => (
+            <Text key={rango.diaSemana} variant="bodySmall">
+              {ETIQUETAS_DIA_SEMANA[rango.diaSemana]}: {rango.horaInicio} - {rango.horaFin}
+            </Text>
+          ))}
+        </View>
+      ) : null}
+
       <View style={styles.dueno} testID="cancha-dueno">
         {cancha.duenoFotoUrl ? (
           <Avatar.Image size={48} source={{ uri: cancha.duenoFotoUrl }} />
@@ -82,6 +94,9 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: spacing.lg,
     gap: spacing.xs,
+  },
+  horario: {
+    marginTop: spacing.sm,
   },
   dueno: {
     flexDirection: 'row',

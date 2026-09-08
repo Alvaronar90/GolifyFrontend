@@ -16,6 +16,7 @@ import { spacing } from '../shared/theme/theme';
 import { useCreateTournament } from './hooks/useCreateTournament';
 import { useTournament } from './hooks/useTournament';
 import { useUpdateTournament } from './hooks/useUpdateTournament';
+import type { CategoriaTorneo } from './api/types';
 import type { TournamentsStackParamList } from './TournamentsStack';
 
 interface FormValues {
@@ -23,12 +24,19 @@ interface FormValues {
   descripcion: string;
   ciudad: string;
   cupoMaximoEquipos: string;
+  categoria: CategoriaTorneo;
 }
 
 const ETIQUETA_FORMATO: Record<string, string> = {
   ELIMINACION_SIMPLE: 'Eliminación simple',
   TODOS_CONTRA_TODOS: 'Todos contra todos',
 };
+
+const CATEGORIAS: { value: CategoriaTorneo; label: string }[] = [
+  { value: 'ENTRENAMIENTO', label: 'Entrenamiento' },
+  { value: 'RECREATIVO', label: 'Recreativo' },
+  { value: 'COMPETITIVO', label: 'Competitivo' },
+];
 
 /** Mismo patrón de creación/edición compartida que TeamFormScreen (D3 de design.md), con dos
  * campos propios de torneo: fecha de inicio y cupo máximo de equipos. */
@@ -53,7 +61,15 @@ export function TournamentFormScreen() {
     handleSubmit,
     reset,
     formState: { errors },
-  } = useForm<FormValues>({ defaultValues: { nombre: '', descripcion: '', ciudad: CIUDADES_DISPONIBLES[0].ciudad, cupoMaximoEquipos: '4' } });
+  } = useForm<FormValues>({
+    defaultValues: {
+      nombre: '',
+      descripcion: '',
+      ciudad: CIUDADES_DISPONIBLES[0].ciudad,
+      cupoMaximoEquipos: '4',
+      categoria: 'RECREATIVO',
+    },
+  });
 
   const [formato, setFormato] = useState<string>('');
   const [formatoNoElegido, setFormatoNoElegido] = useState(false);
@@ -66,6 +82,7 @@ export function TournamentFormScreen() {
         descripcion: torneo.descripcion ?? '',
         ciudad: torneo.ciudad,
         cupoMaximoEquipos: String(torneo.cupoMaximoEquipos),
+        categoria: torneo.categoria,
       });
       setFechaInicio(new Date(torneo.fechaInicio));
       setFormato(torneo.formato);
@@ -111,6 +128,7 @@ export function TournamentFormScreen() {
         fechaInicio: fechaInicio.toISOString(),
         cupoMaximoEquipos: cupo,
         formato: formato as 'ELIMINACION_SIMPLE' | 'TODOS_CONTRA_TODOS',
+        categoria: valores.categoria,
       });
       if (tournamentId) {
         navigation.goBack();
@@ -204,6 +222,17 @@ export function TournamentFormScreen() {
         </>
       )}
 
+      <Text variant="titleMedium">Categoría</Text>
+      <Controller
+        control={control}
+        name="categoria"
+        render={({ field }) => (
+          <View style={styles.campo} testID="torneo-form-categoria">
+            <SegmentedButtons value={field.value} onValueChange={field.onChange} buttons={CATEGORIAS} />
+          </View>
+        )}
+      />
+
       <Controller
         control={control}
         name="cupoMaximoEquipos"
@@ -243,7 +272,7 @@ export function TournamentFormScreen() {
 
 function mensajeError(error: unknown): string {
   if (error instanceof ApiError && error.status === 403) {
-    return 'Necesitás Premium para crear o editar torneos.';
+    return 'Necesitás ser Premium o dueño de cancha para crear o editar torneos.';
   }
   if (error instanceof ApiError && error.status === 409) {
     return 'El cupo no puede ser menor a los equipos ya inscritos, o el torneo ya no admite ediciones.';

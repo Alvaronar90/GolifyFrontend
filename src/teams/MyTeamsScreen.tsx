@@ -1,6 +1,7 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import { FlatList, StyleSheet } from 'react-native';
+import { Avatar } from 'react-native-paper';
 
 import { AppCard } from '../shared/components/Card';
 import { EmptyState } from '../shared/components/EmptyState';
@@ -42,7 +43,17 @@ export function MyTeamsScreen() {
           style={styles.tarjeta}
           onPress={() => navigation.navigate('TeamDetail', { teamId: item.equipo.id })}
         >
-          <AppCard.Title title={item.equipo.nombre} subtitle={item.relacion === 'CAPITAN' ? 'Capitán' : 'Miembro'} />
+          <AppCard.Title
+            title={item.equipo.nombre}
+            subtitle={item.relacion === 'CAPITAN' ? 'Capitán' : 'Miembro'}
+            left={(props) =>
+              item.equipo.escudoUrl ? (
+                <Avatar.Image {...props} source={{ uri: item.equipo.escudoUrl }} />
+              ) : (
+                <Avatar.Icon {...props} icon="shield-outline" />
+              )
+            }
+          />
         </AppCard>
       )}
     />
