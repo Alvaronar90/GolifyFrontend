@@ -1,16 +1,20 @@
 import { fireEvent, waitFor } from '@testing-library/react-native';
 
+import { useSessionStore } from '../shared/session/sessionStore';
 import { renderWithProviders } from '../shared/testUtils/renderWithProviders';
+import * as subscriptionsApi from '../subscriptions/api/subscriptionsApi';
 import * as matchesApi from './api/matchesApi';
 import { MatchesSearchScreen } from './MatchesSearchScreen';
 
 jest.mock('./api/matchesApi');
+jest.mock('../subscriptions/api/subscriptionsApi');
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ navigate: jest.fn() }),
 }));
 
 const buscarEncuentrosMock = matchesApi.buscarEncuentros as jest.Mock;
+const obtenerMiSuscripcionMock = subscriptionsApi.obtenerMiSuscripcion as jest.Mock;
 
 const ENCUENTRO_1 = {
   id: 'e1',
@@ -21,7 +25,7 @@ const ENCUENTRO_1 = {
   canchaId: null,
   titulo: 'Partido amistoso',
   descripcion: null,
-  nivel: 'INTERMEDIO',
+  nivel: 'RECREATIVO',
   cupoMaximo: 4,
   cuposRestantes: 2,
   inicio: '2026-09-01T18:00:00Z',
@@ -30,11 +34,15 @@ const ENCUENTRO_1 = {
   creadoEn: '2026-08-01T00:00:00Z',
 };
 
-const ENCUENTRO_2 = { ...ENCUENTRO_1, id: 'e2', titulo: 'Partido nivel avanzado' };
+const ENCUENTRO_2 = { ...ENCUENTRO_1, id: 'e2', titulo: 'Partido nivel competitivo' };
+
+const SESION = { accessToken: 'a', refreshToken: 'r', usuarioId: 'u1', rol: 'JUGADOR_PREMIUM' as const, email: 'ana@test.com', estado: 'ACTIVA' };
 
 describe('MatchesSearchScreen', () => {
   beforeEach(() => {
     jest.resetAllMocks();
+    useSessionStore.setState({ sesion: SESION, hidratada: true });
+    obtenerMiSuscripcionMock.mockResolvedValue({ usuarioId: 'u1', tienePremium: true, activadaEn: '2026-08-01T00:00:00Z' });
   });
 
   it('muestra los resultados con los filtros elegidos', async () => {
@@ -43,11 +51,54 @@ describe('MatchesSearchScreen', () => {
     const { getByTestId, getByText } = await renderWithProviders(<MatchesSearchScreen />);
     await waitFor(() => expect(getByTestId('encuentro-item-e1')).toBeTruthy());
 
-    await fireEvent.press(getByText('Avanzado'));
+    await fireEvent.press(getByText('Competitivo'));
 
     await waitFor(() => {
-      expect(buscarEncuentrosMock).toHaveBeenLastCalledWith(expect.objectContaining({ nivel: 'AVANZADO' }));
+      expect(buscarEncuentrosMock).toHaveBeenLastCalledWith(expect.objectContaining({ nivel: 'COMPETITIVO' }));
     });
+  });
+
+  it('filtrar por género llama a la búsqueda con ese filtro', async () => {
+    buscarEncuentrosMock.mockResolvedValue({ items: [ENCUENTRO_1], nextCursor: null });
+
+    const { getByTestId, getByText } = await renderWithProviders(<MatchesSearchScreen />);
+    await waitFor(() => expect(getByTestId('encuentro-item-e1')).toBeTruthy());
+
+    await fireEvent.press(getByText('Femenino'));
+
+    await waitFor(() => {
+      expect(buscarEncuentrosMock).toHaveBeenLastCalledWith(expect.objectContaining({ genero: 'FEMENINO' }));
+    });
+  });
+
+  it('muestra el botón "Crear encuentro" con Premium activo', async () => {
+    buscarEncuentrosMock.mockResolvedValue({ items: [], nextCursor: null });
+
+    const { getByTestId } = await renderWithProviders(<MatchesSearchScreen />);
+
+    await waitFor(() => expect(getByTestId('encuentros-crear')).toBeTruthy());
+  });
+
+  it('no muestra el botón "Crear encuentro" sin Premium ni rol dueño de cancha', async () => {
+    obtenerMiSuscripcionMock.mockResolvedValue({ usuarioId: 'u1', tienePremium: false, activadaEn: null });
+    useSessionStore.setState({ sesion: { ...SESION, rol: 'ADMIN' }, hidratada: true });
+    buscarEncuentrosMock.mockResolvedValue({ items: [], nextCursor: null });
+
+    const { queryByTestId, getByTestId } = await renderWithProviders(<MatchesSearchScreen />);
+
+    await waitFor(() => expect(getByTestId('encuentros-vacio')).toBeTruthy());
+    expect(queryByTestId('encuentros-crear')).toBeNull();
+  });
+
+  it('muestra el botón "Crear encuentro" para un dueño de cancha sin Premium', async () => {
+    obtenerMiSuscripcionMock.mockResolvedValue({ usuarioId: 'u1', tienePremium: false, activadaEn: null });
+    useSessionStore.setState({ sesion: { ...SESION, rol: 'DUENO_CANCHA' }, hidratada: true });
+    buscarEncuentrosMock.mockResolvedValue({ items: [], nextCursor: null });
+
+    const { getByTestId } = await renderWithProviders(<MatchesSearchScreen />);
+
+    await waitFor(() => expect(getByTestId('encuentros-vacio')).toBeTruthy());
+    expect(getByTestId('encuentros-crear')).toBeTruthy();
   });
 
   it('búsqueda sin filtros no envía fecha ni nivel', async () => {

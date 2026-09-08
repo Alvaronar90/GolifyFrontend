@@ -14,8 +14,10 @@ jest.mock('@react-navigation/native', () => ({
 const obtenerEnviadasMock = invitationsApi.obtenerEnviadas as jest.Mock;
 const enviarInvitacionMock = invitationsApi.enviarInvitacion as jest.Mock;
 const cancelarInvitacionMock = invitationsApi.cancelarInvitacion as jest.Mock;
+const enviarInvitacionAEquipoMock = invitationsApi.enviarInvitacionAEquipo as jest.Mock;
 
 const RECEPTOR_UUID = '11111111-2222-4333-8444-555555555555';
+const EQUIPO_UUID = '99999999-8888-4777-8666-555555555555';
 
 const INVITACION_ENVIADA = {
   id: 'i1',
@@ -121,6 +123,93 @@ describe('SentInvitationsScreen', () => {
     await waitFor(() => {
       expect(getByText('No se pudo conectar con el servidor.')).toBeTruthy();
       expect(getByText('Reintentar')).toBeTruthy();
+    });
+  });
+
+  describe('envío a un equipo completo', () => {
+    it('envío exitoso muestra la cantidad de invitaciones creadas', async () => {
+      enviarInvitacionAEquipoMock.mockResolvedValue({
+        invitacionesCreadas: [INVITACION_ENVIADA, { ...INVITACION_ENVIADA, id: 'i2' }],
+        miembrosOmitidos: [],
+      });
+
+      const { getByTestId, getByText } = await renderWithProviders(<SentInvitationsScreen />);
+      await waitFor(() => expect(getByTestId('invitaciones-enviadas-vacio')).toBeTruthy());
+
+      await fireEvent.changeText(getByTestId('convocar-equipo-id'), EQUIPO_UUID);
+      await fireEvent.press(getByTestId('convocar-equipo-enviar'));
+
+      await waitFor(() => {
+        expect(enviarInvitacionAEquipoMock).toHaveBeenCalledWith({ objetivoId: 'e1', equipoId: EQUIPO_UUID });
+        expect(getByText('Se enviaron 2 invitación(es).')).toBeTruthy();
+      });
+    });
+
+    it('miembros omitidos se muestran con su motivo', async () => {
+      enviarInvitacionAEquipoMock.mockResolvedValue({
+        invitacionesCreadas: [INVITACION_ENVIADA],
+        miembrosOmitidos: [
+          { usuarioId: 'u2', motivo: 'YA_PARTICIPA' },
+          { usuarioId: 'u3', motivo: 'INVITACION_PENDIENTE_EXISTENTE' },
+          { usuarioId: 'u4', motivo: 'USUARIO_INACTIVO' },
+        ],
+      });
+
+      const { getByTestId, getByText } = await renderWithProviders(<SentInvitationsScreen />);
+      await waitFor(() => expect(getByTestId('invitaciones-enviadas-vacio')).toBeTruthy());
+
+      await fireEvent.changeText(getByTestId('convocar-equipo-id'), EQUIPO_UUID);
+      await fireEvent.press(getByTestId('convocar-equipo-enviar'));
+
+      await waitFor(() => {
+        expect(getByText('u2: ya participa en el encuentro')).toBeTruthy();
+        expect(getByText('u3: ya tiene una invitación pendiente')).toBeTruthy();
+        expect(getByText('u4: tiene la cuenta inactiva')).toBeTruthy();
+      });
+    });
+
+    it('409 ningún miembro elegible muestra un mensaje específico', async () => {
+      enviarInvitacionAEquipoMock.mockRejectedValue(new ApiError(409, 'Ningún miembro del equipo es elegible para esta invitación'));
+
+      const { getByTestId, getByText } = await renderWithProviders(<SentInvitationsScreen />);
+      await waitFor(() => expect(getByTestId('invitaciones-enviadas-vacio')).toBeTruthy());
+
+      await fireEvent.changeText(getByTestId('convocar-equipo-id'), EQUIPO_UUID);
+      await fireEvent.press(getByTestId('convocar-equipo-enviar'));
+
+      await waitFor(() => {
+        expect(
+          getByText('Ningún miembro de ese equipo puede ser invitado (ya participan, tienen invitación pendiente o su cuenta está inactiva).'),
+        ).toBeTruthy();
+      });
+    });
+
+    it('404 equipo inexistente muestra un mensaje específico', async () => {
+      enviarInvitacionAEquipoMock.mockRejectedValue(new ApiError(404, 'Equipo no encontrado'));
+
+      const { getByTestId, getByText } = await renderWithProviders(<SentInvitationsScreen />);
+      await waitFor(() => expect(getByTestId('invitaciones-enviadas-vacio')).toBeTruthy());
+
+      await fireEvent.changeText(getByTestId('convocar-equipo-id'), EQUIPO_UUID);
+      await fireEvent.press(getByTestId('convocar-equipo-enviar'));
+
+      await waitFor(() => {
+        expect(getByText('Ese equipo no existe.')).toBeTruthy();
+      });
+    });
+
+    it('409 equipo disuelto muestra un mensaje distinto del de ningún elegible', async () => {
+      enviarInvitacionAEquipoMock.mockRejectedValue(new ApiError(409, 'El equipo no está activo'));
+
+      const { getByTestId, getByText } = await renderWithProviders(<SentInvitationsScreen />);
+      await waitFor(() => expect(getByTestId('invitaciones-enviadas-vacio')).toBeTruthy());
+
+      await fireEvent.changeText(getByTestId('convocar-equipo-id'), EQUIPO_UUID);
+      await fireEvent.press(getByTestId('convocar-equipo-enviar'));
+
+      await waitFor(() => {
+        expect(getByText('Ese equipo ya no está activo (disuelto).')).toBeTruthy();
+      });
     });
   });
 });

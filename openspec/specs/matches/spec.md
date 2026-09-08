@@ -12,26 +12,45 @@ partido).
 ### Requirement: Creación de encuentro
 **Repos afectados:** Frontend
 
-El sistema SHALL ofrecer la creación de un encuentro (`POST /matches`) con título, nivel
-(`PRINCIPIANTE`/`INTERMEDIO`/`AVANZADO`) y cupo máximo (mínimo 2, validado en cliente antes de
-enviar), en dos modos: **desde una reserva propia** `ACTIVA`/`CONFIRMADA` (hereda cancha y horario,
-sin pedir fecha/hora) o **libre** (franja futura ingresada a mano). Ambos modos crean al organizador
-como participante desde la creación. Una reserva que ya originó un encuentro (`409`) o ajena/no
-vigente (`403`/`409`) MUST mostrarse como estados distintos del error de red.
+El sistema SHALL ofrecer la creación de un encuentro (`POST /matches`) solo a roles `DUENO_CANCHA`
+o `JUGADOR_PREMIUM` — `JUGADOR_BASICO` MUST NOT ver el acceso a esta pantalla. El formulario captura
+título, nivel (`ENTRENAMIENTO`/`RECREATIVO`/`COMPETITIVO`) y cupo máximo (mínimo 2, validado en
+cliente antes de enviar), en dos modos: **desde una reserva propia** `ACTIVA`/`CONFIRMADA` (hereda
+cancha y horario, sin pedir fecha/hora) o **libre** (franja futura ingresada a mano). Ambos modos
+crean al organizador como participante desde la creación. El creador SHALL poder indicar,
+opcionalmente, un rango de edad (`Infantil`/`Juvenil`/`Libre`/`Senior`/`Personalizado` — con
+Personalizado, edad mínima y máxima obligatorias y validadas en cliente antes de enviar: mínima <
+máxima), un género (`Masculino`/`Femenino`/`Mixto`) y un tipo de invitación
+(`Abierta`/`Cerrada`, por defecto Abierta). Una reserva que ya originó un encuentro (`409`) o
+ajena/no vigente (`403`/`409`) MUST mostrarse como estados distintos del error de red.
 
 #### Scenario: Encuentro creado desde una reserva propia
-- **GIVEN** una reserva propia `CONFIRMADA` sin encuentro asociado
-- **WHEN** el jugador crea un encuentro indicando esa reserva, título, nivel y cupo
+- **GIVEN** un `DUENO_CANCHA`/`JUGADOR_PREMIUM` con una reserva propia `CONFIRMADA` sin encuentro asociado
+- **WHEN** crea un encuentro indicando esa reserva, título, nivel y cupo
 - **THEN** el sistema llama `POST /matches` sin `inicio`/`fin` y, al éxito, navega al detalle del nuevo encuentro con la cancha y franja heredadas
 
 #### Scenario: Encuentro libre sin reserva
-- **GIVEN** un jugador autenticado en la pantalla de creación sin reserva
+- **GIVEN** un `DUENO_CANCHA`/`JUGADOR_PREMIUM` en la pantalla de creación sin reserva
 - **WHEN** completa título, nivel, cupo y una franja futura, y envía
 - **THEN** el sistema llama `POST /matches` con `inicio`/`fin` y, al éxito, navega al detalle del nuevo encuentro sin cancha asociada
 
+#### Scenario: Jugador básico no ve la creación de encuentros
+- **GIVEN** un usuario autenticado con rol `JUGADOR_BASICO`
+- **WHEN** navega a la pantalla de encuentros
+- **THEN** no se ofrece ningún acceso al formulario de creación
+
 #### Scenario: Cupo menor a 2 bloqueado en cliente
-- **WHEN** el jugador intenta enviar con un cupo máximo menor a 2
+- **WHEN** se intenta enviar con un cupo máximo menor a 2
 - **THEN** el cliente bloquea el envío y muestra un mensaje de validación, sin llamar al backend
+
+#### Scenario: Rango de edad personalizado incompleto bloqueado en cliente
+- **WHEN** se elige rango de edad Personalizado sin completar edad mínima y máxima, o con la mínima
+  mayor o igual a la máxima
+- **THEN** el cliente bloquea el envío y muestra un mensaje de validación, sin llamar al backend
+
+#### Scenario: Encuentro sin rango de edad
+- **WHEN** se envía el formulario sin elegir ningún rango de edad
+- **THEN** el sistema crea el encuentro sin rango de edad, sin exigir el campo
 
 #### Scenario: Reserva ya usada por otro encuentro
 - **WHEN** `POST /matches` responde `409` porque la reserva indicada ya originó un encuentro
@@ -48,22 +67,24 @@ vigente (`403`/`409`) MUST mostrarse como estados distintos del error de red.
 ### Requirement: Búsqueda de encuentros
 **Repos afectados:** Frontend
 
-El sistema SHALL ofrecer una búsqueda de encuentros `ABIERTO` con franja futura
-(`GET /matches?fecha=&nivel=`), con filtros opcionales de fecha y nivel, paginada por cursor con una
-acción explícita "cargar más" (mismo patrón que `courts`/`bookings`).
+El sistema SHALL ofrecer una búsqueda de encuentros `ABIERTO` con `tipoInvitacion = ABIERTA` y
+franja futura (`GET /matches?fecha=&nivel=&genero=`), con filtros opcionales de fecha, nivel y
+género, paginada por cursor con una acción explícita "cargar más" (mismo patrón que
+`courts`/`bookings`). Un encuentro `CERRADA` MUST NOT aparecer en estos resultados. El botón de
+crear encuentro SHALL mostrarse solo con rol `DUENO_CANCHA` o Premium activo.
 
 #### Scenario: Búsqueda con filtros
-- **GIVEN** encuentros `ABIERTO` futuros de distintos niveles y fechas
-- **WHEN** el jugador filtra por fecha y nivel
+- **GIVEN** encuentros `ABIERTO` futuros de distintos niveles, géneros y fechas
+- **WHEN** se filtra por fecha, nivel y género
 - **THEN** el sistema consulta `GET /matches` con esos parámetros y muestra solo los encuentros que coinciden
 
 #### Scenario: Búsqueda sin filtros
-- **WHEN** el jugador abre la búsqueda sin elegir filtros
-- **THEN** el sistema consulta `GET /matches` sin `fecha`/`nivel` y muestra todos los encuentros `ABIERTO` futuros
+- **WHEN** se abre la búsqueda sin elegir filtros
+- **THEN** el sistema consulta `GET /matches` sin `fecha`/`nivel`/`genero` y muestra todos los encuentros `ABIERTO` futuros con `tipoInvitacion = ABIERTA`
 
 #### Scenario: Cargar más resultados
 - **GIVEN** una búsqueda cuya respuesta incluye `nextCursor` distinto de `null`
-- **WHEN** el jugador presiona "cargar más"
+- **WHEN** se presiona "cargar más"
 - **THEN** el sistema consulta la siguiente página y la agrega al final de la lista existente
 
 #### Scenario: Búsqueda sin resultados
@@ -74,22 +95,34 @@ acción explícita "cargar más" (mismo patrón que `courts`/`bookings`).
 - **WHEN** `GET /matches` falla por error de red
 - **THEN** se muestra un mensaje de error con opción de reintentar
 
+#### Scenario: Botón de crear encuentro solo para roles habilitados
+- **GIVEN** un usuario con rol `DUENO_CANCHA`, o `JUGADOR_PREMIUM` con Premium activo
+- **WHEN** abre la búsqueda de encuentros
+- **THEN** ve el botón "Crear encuentro"; un `JUGADOR_PREMIUM` sin Premium activo no lo ve
+
 ### Requirement: Detalle de encuentro con unirse y salir
 **Repos afectados:** Frontend
 
-El sistema SHALL mostrar el detalle de un encuentro (`GET /matches/{id}`): datos del encuentro,
-organizador (`organizadorNombre`/`organizadorFotoUrl`, con estado por defecto si `null`, navegable a
-su perfil de `players`), lista de participantes (`nombre`/`fotoUrl` por cada uno, mismo tratamiento
-de `null`, navegables), y cupos restantes. SHALL ofrecer "Unirse" (`POST /matches/{id}/join`) solo
-si el encuentro está `ABIERTO`, el usuario no participa y hay cupo; "Salir" (`POST
-/matches/{id}/leave`) solo si participa y no es el organizador. Un `409` de cupo lleno, ya
-participa, o encuentro no operable MUST refrescar el detalle y mostrar un mensaje específico, no un
-error genérico.
+El sistema SHALL mostrar el detalle de un encuentro (`GET /matches/{id}`): datos del encuentro
+(incluido rango de edad, género y tipo de invitación cuando apliquen), organizador
+(`organizadorNombre`/`organizadorFotoUrl`, con estado por defecto si `null`, navegable a su perfil
+de `players`), lista de participantes (`nombre`/`fotoUrl` por cada uno, mismo tratamiento de `null`,
+navegables), y cupos restantes. SHALL ofrecer "Unirse" (`POST /matches/{id}/join`) solo si el
+encuentro está `ABIERTO` con `tipoInvitacion = ABIERTA`, el usuario no participa y hay cupo; sobre
+un encuentro `CERRADA` MUST NOT ofrecerse "Unirse" — la única vía es aceptar una invitación (ya
+soportada, sin cambios). "Salir" (`POST /matches/{id}/leave`) solo si participa y no es el
+organizador. Un `409` de cupo lleno, ya participa, encuentro cerrado, o encuentro no operable MUST
+refrescar el detalle y mostrar un mensaje específico, no un error genérico.
 
-#### Scenario: Unirse con cupo disponible
-- **GIVEN** un encuentro `ABIERTO` futuro con cupo restante, donde el usuario no participa
+#### Scenario: Unirse con cupo disponible en encuentro abierto
+- **GIVEN** un encuentro `ABIERTO` futuro con `tipoInvitacion = ABIERTA` y cupo restante, donde el usuario no participa
 - **WHEN** presiona "Unirse"
 - **THEN** el sistema llama `POST /matches/{id}/join` y, al éxito, el usuario aparece en la lista de participantes con el cupo actualizado
+
+#### Scenario: Encuentro cerrado no ofrece "Unirse"
+- **GIVEN** el detalle de un encuentro `CERRADA` donde el usuario no participa
+- **WHEN** se renderiza la pantalla
+- **THEN** no se ofrece la acción "Unirse"
 
 #### Scenario: Cupo lleno al unirse (409)
 - **WHEN** `POST /matches/{id}/join` responde `409` porque el cupo se llenó
@@ -114,20 +147,32 @@ error genérico.
 
 El sistema SHALL mostrar el listado propio de encuentros (`GET /matches/mine`, sin paginar), tanto
 los organizados como los que el usuario integra como participante, en cualquier estado, indicando el
-rol propio en cada uno.
+rol propio, el nivel y el estado de cada uno. SHALL admitir un filtro opcional por fecha, aplicado
+en cliente sobre la lista ya obtenida. Para `JUGADOR_BASICO`, esta pantalla SHALL ser la vista
+principal de la tab de encuentros (sin acceso a la búsqueda pública ni a la creación).
 
 #### Scenario: Encuentros propios con rol distinto
-- **GIVEN** un jugador que organiza un encuentro y participa en otro
+- **GIVEN** un usuario que organiza un encuentro y participa en otro
 - **WHEN** abre "Mis encuentros"
-- **THEN** ve ambos, cada uno indicando si es organizador o participante
+- **THEN** ve ambos, cada uno indicando si es organizador o participante, su nivel y su estado
+
+#### Scenario: Filtro por fecha
+- **GIVEN** encuentros propios en distintas fechas
+- **WHEN** se filtra por una fecha
+- **THEN** solo se muestran los encuentros cuya franja cae en esa fecha
 
 #### Scenario: Sin encuentros propios
-- **WHEN** el jugador no organiza ni participa en ningún encuentro
+- **WHEN** no se organiza ni se participa en ningún encuentro
 - **THEN** se muestra un estado vacío explícito
 
 #### Scenario: Error de red en mis encuentros
 - **WHEN** `GET /matches/mine` falla por error de red
 - **THEN** se muestra un mensaje de error con opción de reintentar
+
+#### Scenario: Jugador básico ve "Mis encuentros" como pantalla principal
+- **GIVEN** un usuario autenticado con rol `JUGADOR_BASICO`
+- **WHEN** abre la tab de encuentros
+- **THEN** ve directamente "Mis encuentros", sin acceso a la búsqueda pública ni al botón de crear
 
 ### Requirement: Cancelación de encuentro por el organizador
 **Repos afectados:** Frontend

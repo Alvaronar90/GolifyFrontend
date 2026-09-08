@@ -1,10 +1,27 @@
 import { apiFetch } from '../../shared/api/httpClient';
-import type { AcceptInvitationRequest, EstadoInvitacion, Invitation, InvitationsPage, SendInvitationRequest, TipoObjetivoInvitacion } from './types';
+import type {
+  AcceptInvitationRequest,
+  EstadoInvitacion,
+  Invitation,
+  InvitationsPage,
+  SendInvitationRequest,
+  TeamInvitationBatchResponse,
+  TipoObjetivoInvitacion,
+} from './types';
 
 export function enviarInvitacion(datos: SendInvitationRequest): Promise<Invitation> {
   return apiFetch<Invitation>('/invitations', {
     method: 'POST',
     body: JSON.stringify(datos),
+  });
+}
+
+/** Envío a un equipo completo (fan-out) — mismo endpoint que `enviarInvitacion`, pero con
+ * `equipoId` en vez de `receptorId` (design.md Decision #4 de encuentros-configuracion-avanzada). */
+export function enviarInvitacionAEquipo(datos: { objetivoId: string; equipoId: string }): Promise<TeamInvitationBatchResponse> {
+  return apiFetch<TeamInvitationBatchResponse>('/invitations', {
+    method: 'POST',
+    body: JSON.stringify({ tipoObjetivo: 'ENCUENTRO', objetivoId: datos.objetivoId, equipoId: datos.equipoId }),
   });
 }
 

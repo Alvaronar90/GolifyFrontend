@@ -26,7 +26,7 @@ const ENCUENTRO_CREADO = {
   canchaId: null,
   titulo: 'Partido',
   descripcion: null,
-  nivel: 'PRINCIPIANTE',
+  nivel: 'ENTRENAMIENTO',
   cupoMaximo: 4,
   cuposRestantes: 4,
   inicio: '2026-09-01T18:00:00Z',
@@ -125,6 +125,94 @@ describe('MatchCreateScreen', () => {
 
     await waitFor(() => {
       expect(getByText('No se pudo crear el encuentro. Revisá tu conexión e intentá de nuevo.')).toBeTruthy();
+    });
+  });
+
+  it('las nuevas etiquetas de nivel están disponibles', async () => {
+    mockUseRoute.mockReturnValue({ params: {} });
+
+    const { getByText } = await renderWithProviders(<MatchCreateScreen />);
+
+    expect(getByText('Entrenamiento')).toBeTruthy();
+    expect(getByText('Recreativo')).toBeTruthy();
+    expect(getByText('Competitivo')).toBeTruthy();
+  });
+
+  it('envía rango de edad, género y tipo de invitación por default', async () => {
+    mockUseRoute.mockReturnValue({ params: {} });
+    crearEncuentroMock.mockResolvedValue(ENCUENTRO_CREADO);
+
+    const { getByTestId } = await renderWithProviders(<MatchCreateScreen />);
+    await fireEvent.changeText(getByTestId('encuentro-titulo'), 'Partido');
+    await fireEvent.press(getByTestId('encuentro-guardar'));
+
+    await waitFor(() => {
+      expect(crearEncuentroMock).toHaveBeenCalledWith(
+        expect.objectContaining({ rangoEdad: undefined, genero: 'MIXTO', tipoInvitacion: 'ABIERTA' }),
+      );
+    });
+  });
+
+  it('rango de edad Personalizado con edades válidas envía edadMinima/edadMaxima', async () => {
+    mockUseRoute.mockReturnValue({ params: {} });
+    crearEncuentroMock.mockResolvedValue(ENCUENTRO_CREADO);
+
+    const { getByTestId, getByText } = await renderWithProviders(<MatchCreateScreen />);
+    await fireEvent.changeText(getByTestId('encuentro-titulo'), 'Partido');
+    await fireEvent.press(getByText('Personalizado'));
+    await fireEvent.changeText(getByTestId('encuentro-edad-minima'), '18');
+    await fireEvent.changeText(getByTestId('encuentro-edad-maxima'), '30');
+    await fireEvent.press(getByTestId('encuentro-guardar'));
+
+    await waitFor(() => {
+      expect(crearEncuentroMock).toHaveBeenCalledWith(
+        expect.objectContaining({ rangoEdad: 'PERSONALIZADO', edadMinima: 18, edadMaxima: 30 }),
+      );
+    });
+  });
+
+  it('rango de edad Personalizado incompleto bloquea el envío en cliente', async () => {
+    mockUseRoute.mockReturnValue({ params: {} });
+
+    const { getByTestId, getByText } = await renderWithProviders(<MatchCreateScreen />);
+    await fireEvent.changeText(getByTestId('encuentro-titulo'), 'Partido');
+    await fireEvent.press(getByText('Personalizado'));
+    await fireEvent.press(getByTestId('encuentro-guardar'));
+
+    await waitFor(() => {
+      expect(getByText('La edad mínima y máxima son obligatorias, y la mínima debe ser menor que la máxima.')).toBeTruthy();
+    });
+    expect(crearEncuentroMock).not.toHaveBeenCalled();
+  });
+
+  it('rango de edad Personalizado con mínima >= máxima bloquea el envío en cliente', async () => {
+    mockUseRoute.mockReturnValue({ params: {} });
+
+    const { getByTestId, getByText } = await renderWithProviders(<MatchCreateScreen />);
+    await fireEvent.changeText(getByTestId('encuentro-titulo'), 'Partido');
+    await fireEvent.press(getByText('Personalizado'));
+    await fireEvent.changeText(getByTestId('encuentro-edad-minima'), '30');
+    await fireEvent.changeText(getByTestId('encuentro-edad-maxima'), '18');
+    await fireEvent.press(getByTestId('encuentro-guardar'));
+
+    await waitFor(() => {
+      expect(getByText('La edad mínima y máxima son obligatorias, y la mínima debe ser menor que la máxima.')).toBeTruthy();
+    });
+    expect(crearEncuentroMock).not.toHaveBeenCalled();
+  });
+
+  it('permite elegir género y tipo de invitación', async () => {
+    mockUseRoute.mockReturnValue({ params: {} });
+    crearEncuentroMock.mockResolvedValue(ENCUENTRO_CREADO);
+
+    const { getByTestId, getByText } = await renderWithProviders(<MatchCreateScreen />);
+    await fireEvent.changeText(getByTestId('encuentro-titulo'), 'Partido');
+    await fireEvent.press(getByText('Femenino'));
+    await fireEvent.press(getByText('Cerrada'));
+    await fireEvent.press(getByTestId('encuentro-guardar'));
+
+    await waitFor(() => {
+      expect(crearEncuentroMock).toHaveBeenCalledWith(expect.objectContaining({ genero: 'FEMENINO', tipoInvitacion: 'CERRADA' }));
     });
   });
 });

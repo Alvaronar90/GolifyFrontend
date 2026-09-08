@@ -123,4 +123,12 @@ describe('TeamInvitationsScreen', () => {
       expect(getByText('Reintentar')).toBeTruthy();
     });
   });
+
+  it('no ofrece el modo de envío a un equipo completo (solo lo usa matches)', async () => {
+    const { getByTestId, queryByTestId } = await renderWithProviders(<TeamInvitationsScreen />);
+    await waitFor(() => expect(getByTestId('equipo-invitaciones-vacio')).toBeTruthy());
+
+    expect(queryByTestId('convocar-equipo-id')).toBeNull();
+    expect(queryByTestId('convocar-equipo-enviar')).toBeNull();
+  });
 });

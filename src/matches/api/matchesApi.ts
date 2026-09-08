@@ -2,6 +2,7 @@ import { apiFetch } from '../../shared/api/httpClient';
 import type {
   CancelMatchResponse,
   CreateMatchRequest,
+  Genero,
   MatchDetail,
   MatchesPage,
   MyMatch,
@@ -18,17 +19,21 @@ export function crearEncuentro(datos: CreateMatchRequest): Promise<MatchDetail> 
 interface BuscarEncuentrosParams {
   fecha?: string;
   nivel?: Nivel;
+  genero?: Genero;
   cursor?: string;
   limit?: number;
 }
 
-export function buscarEncuentros({ fecha, nivel, cursor, limit }: BuscarEncuentrosParams): Promise<MatchesPage> {
+export function buscarEncuentros({ fecha, nivel, genero, cursor, limit }: BuscarEncuentrosParams): Promise<MatchesPage> {
   const params = new URLSearchParams();
   if (fecha) {
     params.set('fecha', fecha);
   }
   if (nivel) {
     params.set('nivel', nivel);
+  }
+  if (genero) {
+    params.set('genero', genero);
   }
   if (cursor) {
     params.set('cursor', cursor);

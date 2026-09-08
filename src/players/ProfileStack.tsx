@@ -1,5 +1,8 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 
+import { AdminMatchesScreen } from '../admin/AdminMatchesScreen';
+import { AdminTeamsScreen } from '../admin/AdminTeamsScreen';
+import { AdminTournamentsScreen } from '../admin/AdminTournamentsScreen';
 import { CourtActivationRequestsAdminScreen } from '../courts/CourtActivationRequestsAdminScreen';
 import { CourtOwnerApplicationsAdminScreen } from '../courts/CourtOwnerApplicationsAdminScreen';
 import { CourtsAdminSearchScreen } from '../courts/CourtsAdminSearchScreen';
@@ -23,6 +26,9 @@ export type ProfileStackParamList = {
   CourtOwnerApplicationsAdmin: undefined;
   CourtActivationRequestsAdmin: undefined;
   CourtsAdminSearch: undefined;
+  AdminTeams: undefined;
+  AdminMatches: undefined;
+  AdminTournaments: undefined;
 };
 
 const Stack = createNativeStackNavigator<ProfileStackParamList>();
@@ -56,6 +62,13 @@ export function ProfileStack() {
         name="CourtsAdminSearch"
         component={CourtsAdminSearchScreen}
         options={{ headerShown: true, title: 'Buscar canchas' }}
+      />
+      <Stack.Screen name="AdminTeams" component={AdminTeamsScreen} options={{ headerShown: true, title: 'Equipos' }} />
+      <Stack.Screen name="AdminMatches" component={AdminMatchesScreen} options={{ headerShown: true, title: 'Encuentros' }} />
+      <Stack.Screen
+        name="AdminTournaments"
+        component={AdminTournamentsScreen}
+        options={{ headerShown: true, title: 'Torneos' }}
       />
     </Stack.Navigator>
   );

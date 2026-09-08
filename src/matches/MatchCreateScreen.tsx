@@ -11,14 +11,21 @@ import { AppButton } from '../shared/components/Button';
 import { AppTextField } from '../shared/components/Input';
 import { spacing } from '../shared/theme/theme';
 import { useCreateMatch } from './hooks/useCreateMatch';
-import type { Nivel } from './api/types';
+import type { Genero, Nivel, RangoEdad, TipoInvitacion } from './api/types';
 import type { MatchesStackParamList } from './MatchesStack';
+
+type RangoEdadFormulario = RangoEdad | 'SIN_RESTRICCION';
 
 interface FormValues {
   titulo: string;
   descripcion: string;
   nivel: Nivel;
   cupoMaximo: string;
+  rangoEdad: RangoEdadFormulario;
+  edadMinima: string;
+  edadMaxima: string;
+  genero: Genero;
+  tipoInvitacion: TipoInvitacion;
 }
 
 /** D1 de design.md: la presencia de `reservaId` decide el modo — con reserva hereda cancha y
@@ -44,16 +51,38 @@ export function MatchCreateScreen() {
   const {
     control,
     handleSubmit,
+    watch,
     formState: { errors },
-  } = useForm<FormValues>({ defaultValues: { titulo: '', descripcion: '', nivel: 'PRINCIPIANTE', cupoMaximo: '4' } });
+  } = useForm<FormValues>({
+    defaultValues: {
+      titulo: '',
+      descripcion: '',
+      nivel: 'ENTRENAMIENTO',
+      cupoMaximo: '4',
+      rangoEdad: 'SIN_RESTRICCION',
+      edadMinima: '',
+      edadMaxima: '',
+      genero: 'MIXTO',
+      tipoInvitacion: 'ABIERTA',
+    },
+  });
+  const rangoEdadElegido = watch('rangoEdad');
 
   const onSubmit = handleSubmit(async (valores) => {
     const cupo = Number(valores.cupoMaximo);
     if (!Number.isInteger(cupo) || cupo < 2) {
       return;
     }
+    const rangoEdad = valores.rangoEdad === 'SIN_RESTRICCION' ? undefined : valores.rangoEdad;
+    const camposAvanzados = {
+      rangoEdad,
+      edadMinima: rangoEdad === 'PERSONALIZADO' ? Number(valores.edadMinima) : undefined,
+      edadMaxima: rangoEdad === 'PERSONALIZADO' ? Number(valores.edadMaxima) : undefined,
+      genero: valores.genero,
+      tipoInvitacion: valores.tipoInvitacion,
+    };
     const datos = reservaId
-      ? { titulo: valores.titulo, descripcion: valores.descripcion || undefined, nivel: valores.nivel, cupoMaximo: cupo, reservaId }
+      ? { titulo: valores.titulo, descripcion: valores.descripcion || undefined, nivel: valores.nivel, cupoMaximo: cupo, reservaId, ...camposAvanzados }
       : {
           titulo: valores.titulo,
           descripcion: valores.descripcion || undefined,
@@ -61,6 +90,7 @@ export function MatchCreateScreen() {
           cupoMaximo: cupo,
           inicio: combinarFechaYHora(fecha, horaInicio).toISOString(),
           fin: combinarFechaYHora(fecha, horaFin).toISOString(),
+          ...camposAvanzados,
         };
     try {
       const encuentro = await crear.mutateAsync(datos);
@@ -122,9 +152,9 @@ export function MatchCreateScreen() {
               value={field.value}
               onValueChange={(valor) => field.onChange(valor as Nivel)}
               buttons={[
-                { value: 'PRINCIPIANTE', label: 'Principiante' },
-                { value: 'INTERMEDIO', label: 'Intermedio' },
-                { value: 'AVANZADO', label: 'Avanzado' },
+                { value: 'ENTRENAMIENTO', label: 'Entrenamiento' },
+                { value: 'RECREATIVO', label: 'Recreativo' },
+                { value: 'COMPETITIVO', label: 'Competitivo' },
               ]}
             />
           </View>
@@ -145,6 +175,138 @@ export function MatchCreateScreen() {
             error={!!errors.cupoMaximo}
             helperText={errors.cupoMaximo ? 'El cupo máximo debe ser un número entero de al menos 2.' : undefined}
           />
+        )}
+      />
+
+      <Text variant="titleMedium" style={styles.campo}>
+        Rango de edad
+      </Text>
+      <Controller
+        control={control}
+        name="rangoEdad"
+        render={({ field }) => (
+          <View style={styles.campo}>
+            <SegmentedButtons
+              value={field.value}
+              onValueChange={(valor) => field.onChange(valor as RangoEdadFormulario)}
+              buttons={[
+                { value: 'SIN_RESTRICCION', label: 'Sin restricción' },
+                { value: 'INFANTIL', label: 'Infantil' },
+                { value: 'JUVENIL', label: 'Juvenil' },
+              ]}
+            />
+            <SegmentedButtons
+              value={field.value}
+              onValueChange={(valor) => field.onChange(valor as RangoEdadFormulario)}
+              buttons={[
+                { value: 'LIBRE', label: 'Libre' },
+                { value: 'SENIOR', label: 'Senior' },
+                { value: 'PERSONALIZADO', label: 'Personalizado' },
+              ]}
+              style={styles.filaHoras}
+            />
+          </View>
+        )}
+      />
+
+      {rangoEdadElegido === 'PERSONALIZADO' ? (
+        <View style={styles.filaHoras}>
+          <Controller
+            control={control}
+            name="edadMinima"
+            rules={{
+              validate: (valor, formValues) => {
+                if (formValues.rangoEdad !== 'PERSONALIZADO') {
+                  return true;
+                }
+                const min = Number(valor);
+                const max = Number(formValues.edadMaxima);
+                return (Number.isInteger(min) && min >= 0 && (!Number.isInteger(max) || min < max)) || 'Edad mínima inválida';
+              },
+            }}
+            render={({ field }) => (
+              <AppTextField
+                testID="encuentro-edad-minima"
+                label="Edad mínima"
+                value={field.value}
+                onChangeText={field.onChange}
+                keyboardType="number-pad"
+                error={!!errors.edadMinima}
+                style={styles.campoIntegrantes}
+              />
+            )}
+          />
+          <Controller
+            control={control}
+            name="edadMaxima"
+            rules={{
+              validate: (valor, formValues) => {
+                if (formValues.rangoEdad !== 'PERSONALIZADO') {
+                  return true;
+                }
+                const max = Number(valor);
+                const min = Number(formValues.edadMinima);
+                return (Number.isInteger(max) && max >= 0 && (!Number.isInteger(min) || min < max)) || 'Edad máxima inválida';
+              },
+            }}
+            render={({ field }) => (
+              <AppTextField
+                testID="encuentro-edad-maxima"
+                label="Edad máxima"
+                value={field.value}
+                onChangeText={field.onChange}
+                keyboardType="number-pad"
+                error={!!errors.edadMaxima}
+                style={styles.campoIntegrantes}
+              />
+            )}
+          />
+        </View>
+      ) : null}
+      {(errors.edadMinima || errors.edadMaxima) ? (
+        <Text variant="bodySmall" style={styles.mensajeError} testID="encuentro-edad-error">
+          La edad mínima y máxima son obligatorias, y la mínima debe ser menor que la máxima.
+        </Text>
+      ) : null}
+
+      <Text variant="titleMedium" style={styles.campo}>
+        Género
+      </Text>
+      <Controller
+        control={control}
+        name="genero"
+        render={({ field }) => (
+          <View style={styles.campo}>
+            <SegmentedButtons
+              value={field.value}
+              onValueChange={(valor) => field.onChange(valor as Genero)}
+              buttons={[
+                { value: 'MASCULINO', label: 'Masculino' },
+                { value: 'FEMENINO', label: 'Femenino' },
+                { value: 'MIXTO', label: 'Mixto' },
+              ]}
+            />
+          </View>
+        )}
+      />
+
+      <Text variant="titleMedium" style={styles.campo}>
+        Tipo de invitación
+      </Text>
+      <Controller
+        control={control}
+        name="tipoInvitacion"
+        render={({ field }) => (
+          <View style={styles.campo}>
+            <SegmentedButtons
+              value={field.value}
+              onValueChange={(valor) => field.onChange(valor as TipoInvitacion)}
+              buttons={[
+                { value: 'ABIERTA', label: 'Abierta' },
+                { value: 'CERRADA', label: 'Cerrada' },
+              ]}
+            />
+          </View>
         )}
       />
 
@@ -225,6 +387,9 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
     marginBottom: spacing.sm,
+  },
+  campoIntegrantes: {
+    flex: 1,
   },
   mensajeError: {
     marginBottom: spacing.sm,

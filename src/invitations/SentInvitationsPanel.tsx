@@ -1,21 +1,52 @@
+import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 
 import { AppButton } from '../shared/components/Button';
 import { AppTextField } from '../shared/components/Input';
+import { ApiError } from '../shared/api/httpClient';
 import { ErrorState } from '../shared/components/ErrorState';
 import { LoadingState } from '../shared/components/LoadingState';
 import { spacing } from '../shared/theme/theme';
 import { useCancelInvitation } from './hooks/useCancelInvitation';
 import { useSendInvitation } from './hooks/useSendInvitation';
+import { useSendTeamInvitation } from './hooks/useSendTeamInvitation';
 import { useSentInvitations } from './hooks/useSentInvitations';
-import type { Invitation, TipoObjetivoInvitacion } from './api/types';
+import type { Invitation, TeamInvitationBatchResponse, TipoObjetivoInvitacion } from './api/types';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+const ETIQUETA_MOTIVO_OMISION: Record<string, string> = {
+  YA_PARTICIPA: 'ya participa en el encuentro',
+  INVITACION_PENDIENTE_EXISTENTE: 'ya tiene una invitación pendiente',
+  USUARIO_INACTIVO: 'tiene la cuenta inactiva',
+};
+
+function mensajeErrorEquipo(error: unknown): string {
+  if (error instanceof ApiError) {
+    if (error.status === 404) {
+      return 'Ese equipo no existe.';
+    }
+    if (error.status === 409 && error.message === 'El equipo no está activo') {
+      return 'Ese equipo ya no está activo (disuelto).';
+    }
+    if (error.status === 409 && error.message === 'Ningún miembro del equipo es elegible para esta invitación') {
+      return 'Ningún miembro de ese equipo puede ser invitado (ya participan, tienen invitación pendiente o su cuenta está inactiva).';
+    }
+    if (error.status === 409) {
+      return 'El encuentro ya no está vigente para enviar invitaciones.';
+    }
+  }
+  return 'No se pudo enviar la invitación al equipo. Revisá tu conexión e intentá de nuevo.';
+}
+
 interface FormValues {
   receptorId: string;
+}
+
+interface FormValuesEquipo {
+  equipoId: string;
 }
 
 export interface SentInvitationsPanelTestIds {
@@ -34,15 +65,28 @@ interface SentInvitationsPanelProps {
   textoVacio: string;
   mensajeError: (error: unknown) => string;
   testIds: SentInvitationsPanelTestIds;
+  /** Habilita, además del envío individual, una sección para invitar a un equipo completo
+   * (design.md Decision #4 de encuentros-configuracion-avanzada) — solo la usa `matches`. */
+  permiteEquipo?: boolean;
 }
 
 /** Panel del organizador/capitán (D1 de design.md de add-tournaments-core): extraído de las
  * pantallas ya casi idénticas de matches y teams al aparecer un tercer caso (tournaments) — sin
  * búsqueda de jugadores por nombre, el backend no la expone, se ingresa el usuarioId directamente. */
-export function SentInvitationsPanel({ tipoObjetivo, objetivoId, tituloForm, textoVacio, mensajeError, testIds }: SentInvitationsPanelProps) {
+export function SentInvitationsPanel({
+  tipoObjetivo,
+  objetivoId,
+  tituloForm,
+  textoVacio,
+  mensajeError,
+  testIds,
+  permiteEquipo,
+}: SentInvitationsPanelProps) {
   const enviadas = useSentInvitations(tipoObjetivo, objetivoId);
   const enviar = useSendInvitation();
+  const enviarAEquipo = useSendTeamInvitation(objetivoId);
   const cancelar = useCancelInvitation(tipoObjetivo, objetivoId);
+  const [resultadoLote, setResultadoLote] = useState<TeamInvitationBatchResponse | null>(null);
 
   const {
     control,
@@ -51,12 +95,30 @@ export function SentInvitationsPanel({ tipoObjetivo, objetivoId, tituloForm, tex
     formState: { errors },
   } = useForm<FormValues>({ defaultValues: { receptorId: '' } });
 
+  const {
+    control: controlEquipo,
+    handleSubmit: handleSubmitEquipo,
+    reset: resetEquipo,
+    formState: { errors: erroresEquipo },
+  } = useForm<FormValuesEquipo>({ defaultValues: { equipoId: '' } });
+
   const onSubmit = handleSubmit(async (valores) => {
     try {
       await enviar.mutateAsync({ tipoObjetivo, objetivoId, receptorId: valores.receptorId });
       reset();
     } catch {
       // El error ya queda reflejado en enviar.error, mostrado más abajo.
+    }
+  });
+
+  const onSubmitEquipo = handleSubmitEquipo(async (valores) => {
+    try {
+      setResultadoLote(null);
+      const resultado = await enviarAEquipo.mutateAsync(valores.equipoId);
+      setResultadoLote(resultado);
+      resetEquipo();
+    } catch {
+      // El error ya queda reflejado en enviarAEquipo.error, mostrado más abajo.
     }
   });
 
@@ -140,6 +202,63 @@ export function SentInvitationsPanel({ tipoObjetivo, objetivoId, tituloForm, tex
       >
         Enviar invitación
       </AppButton>
+
+      {permiteEquipo ? (
+        <View style={styles.seccionEquipo}>
+          <Text variant="titleMedium" style={styles.tituloForm}>
+            O invitar a un equipo completo
+          </Text>
+
+          <Controller
+            control={controlEquipo}
+            name="equipoId"
+            rules={{ required: true, pattern: UUID_REGEX }}
+            render={({ field }) => (
+              <AppTextField
+                testID="convocar-equipo-id"
+                label="ID del equipo a convocar"
+                value={field.value}
+                onChangeText={field.onChange}
+                autoCapitalize="none"
+                error={!!erroresEquipo.equipoId}
+                helperText={erroresEquipo.equipoId ? 'Ingresá un ID de equipo válido.' : 'Se invita a todos los miembros elegibles del equipo.'}
+              />
+            )}
+          />
+
+          {enviarAEquipo.isError ? (
+            <Text variant="bodyMedium" style={styles.mensajeError} testID="convocar-equipo-error">
+              {mensajeErrorEquipo(enviarAEquipo.error)}
+            </Text>
+          ) : null}
+
+          {resultadoLote ? (
+            <View testID="convocar-equipo-resultado">
+              <Text variant="bodyMedium">{`Se enviaron ${resultadoLote.invitacionesCreadas.length} invitación(es).`}</Text>
+              {resultadoLote.miembrosOmitidos.length > 0 ? (
+                <View>
+                  <Text variant="bodySmall">Miembros omitidos:</Text>
+                  {resultadoLote.miembrosOmitidos.map((omitido) => (
+                    <Text variant="bodySmall" key={omitido.usuarioId}>
+                      {`${omitido.usuarioId}: ${ETIQUETA_MOTIVO_OMISION[omitido.motivo] ?? omitido.motivo}`}
+                    </Text>
+                  ))}
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+
+          <AppButton
+            variant="outline"
+            testID="convocar-equipo-enviar"
+            onPress={onSubmitEquipo}
+            loading={enviarAEquipo.isPending}
+            disabled={enviarAEquipo.isPending}
+          >
+            Enviar a equipo
+          </AppButton>
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -158,6 +277,9 @@ const styles = StyleSheet.create({
   tituloForm: {
     marginTop: spacing.md,
     marginBottom: spacing.sm,
+  },
+  seccionEquipo: {
+    marginTop: spacing.md,
   },
   mensajeError: {
     marginBottom: spacing.sm,

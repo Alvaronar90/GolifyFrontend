@@ -19,10 +19,25 @@ export interface Invitation {
   actualizadoEn: string;
 }
 
+/** Exactamente uno de `receptorId`/`equipoId` — el envío por equipo (`equipoId`) solo lo usa
+ * `matches` desde `encuentros-configuracion-avanzada`. */
 export interface SendInvitationRequest {
   tipoObjetivo: TipoObjetivoInvitacion;
   objetivoId: string;
-  receptorId: string;
+  receptorId?: string;
+  equipoId?: string;
+}
+
+export type MotivoOmision = 'YA_PARTICIPA' | 'INVITACION_PENDIENTE_EXISTENTE' | 'USUARIO_INACTIVO';
+
+export interface MiembroOmitido {
+  usuarioId: string;
+  motivo: MotivoOmision;
+}
+
+export interface TeamInvitationBatchResponse {
+  invitacionesCreadas: Invitation[];
+  miembrosOmitidos: MiembroOmitido[];
 }
 
 /** Solo obligatorio al aceptar una invitación tipoObjetivo: "TORNEO" (D2 de design.md). */

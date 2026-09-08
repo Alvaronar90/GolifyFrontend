@@ -4,12 +4,14 @@ import * as ImagePicker from 'expo-image-picker';
 import { ApiError } from '../shared/api/httpClient';
 import { useSessionStore } from '../shared/session/sessionStore';
 import { renderWithProviders } from '../shared/testUtils/renderWithProviders';
+import * as adminApi from '../admin/api/adminApi';
 import * as locationsApi from '../locations/api/locationsApi';
 import * as playersApi from './api/playersApi';
 import { MyProfileScreen } from './MyProfileScreen';
 
 jest.mock('./api/playersApi');
 jest.mock('../locations/api/locationsApi');
+jest.mock('../admin/api/adminApi');
 jest.mock('../identity/hooks/useLogout', () => ({
   useLogout: () => ({ mutate: jest.fn(), isPending: false }),
 }));
@@ -28,6 +30,8 @@ const actualizarMiPerfilMock = playersApi.actualizarMiPerfil as jest.Mock;
 const subirFotoPerfilMock = playersApi.subirFotoPerfil as jest.Mock;
 const obtenerDepartamentosMock = locationsApi.obtenerDepartamentos as jest.Mock;
 const obtenerMunicipiosMock = locationsApi.obtenerMunicipios as jest.Mock;
+const obtenerResumenJugadoresMock = adminApi.obtenerResumenJugadores as jest.Mock;
+const obtenerResumenCanchasMock = adminApi.obtenerResumenCanchas as jest.Mock;
 const requestPermisoMock = ImagePicker.requestMediaLibraryPermissionsAsync as jest.Mock;
 const launchGaleriaMock = ImagePicker.launchImageLibraryAsync as jest.Mock;
 
@@ -285,6 +289,52 @@ describe('MyProfileScreen', () => {
     await waitFor(() => expect(getByTestId('perfil-mi-plan')).toBeTruthy());
     expect(queryByTestId('perfil-admin-solicitudes-activacion')).toBeNull();
     expect(queryByTestId('perfil-admin-buscar-canchas')).toBeNull();
+  });
+
+  it('con rol ADMIN se muestran los resúmenes de jugadores/canchas y los botones de listados', async () => {
+    useSessionStore.setState({ sesion: { ...SESION_DE_PRUEBA, rol: 'ADMIN' }, hidratada: true, bienvenidaPendiente: false });
+    obtenerMiPerfilMock.mockResolvedValue(PERFIL_COMPLETO);
+    obtenerResumenJugadoresMock.mockResolvedValue({ total: 5, basicos: 3, premium: 2 });
+    obtenerResumenCanchasMock.mockResolvedValue({ total: 6, activas: 4, inactivas: 2 });
+
+    const { getByTestId, getByText } = await renderWithProviders(<MyProfileScreen />);
+
+    await waitFor(() => {
+      expect(getByText('Total: 5')).toBeTruthy();
+      expect(getByText('Básicos: 3')).toBeTruthy();
+      expect(getByText('Premium: 2')).toBeTruthy();
+      expect(getByText('Total: 6')).toBeTruthy();
+      expect(getByText('Activas: 4')).toBeTruthy();
+      expect(getByText('Inactivas: 2')).toBeTruthy();
+    });
+    expect(getByTestId('perfil-admin-listado-equipos')).toBeTruthy();
+    expect(getByTestId('perfil-admin-listado-encuentros')).toBeTruthy();
+    expect(getByTestId('perfil-admin-listado-torneos')).toBeTruthy();
+  });
+
+  it('el resumen de administración no aparece para roles distintos de ADMIN ni llama a la API', async () => {
+    obtenerMiPerfilMock.mockResolvedValue(PERFIL_COMPLETO);
+
+    const { getByTestId, queryByTestId } = await renderWithProviders(<MyProfileScreen />);
+
+    await waitFor(() => expect(getByTestId('perfil-mi-plan')).toBeTruthy());
+    expect(queryByTestId('perfil-admin-resumenes')).toBeNull();
+    expect(obtenerResumenJugadoresMock).not.toHaveBeenCalled();
+    expect(obtenerResumenCanchasMock).not.toHaveBeenCalled();
+  });
+
+  it('si falla la carga de un resumen se muestra un estado de error con reintento, sin bloquear el otro panel', async () => {
+    useSessionStore.setState({ sesion: { ...SESION_DE_PRUEBA, rol: 'ADMIN' }, hidratada: true, bienvenidaPendiente: false });
+    obtenerMiPerfilMock.mockResolvedValue(PERFIL_COMPLETO);
+    obtenerResumenJugadoresMock.mockResolvedValue({ total: 5, basicos: 3, premium: 2 });
+    obtenerResumenCanchasMock.mockRejectedValue(new Error('network down'));
+
+    const { getByText } = await renderWithProviders(<MyProfileScreen />);
+
+    await waitFor(() => {
+      expect(getByText('Total: 5')).toBeTruthy();
+      expect(getByText('No se pudo conectar con el servidor.')).toBeTruthy();
+    });
   });
 
   it('un dueño de cancha no ve nivel preferido, "Mis invitaciones" ni "Mi plan"', async () => {

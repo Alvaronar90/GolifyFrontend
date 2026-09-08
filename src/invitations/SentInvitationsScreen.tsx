@@ -18,6 +18,7 @@ export function SentInvitationsScreen() {
       tituloForm="Convocar jugador"
       textoVacio="Todavía no convocaste a nadie."
       mensajeError={mensajeError}
+      permiteEquipo
       testIds={{
         cargando: 'invitaciones-enviadas-cargando',
         vacio: 'invitaciones-enviadas-vacio',

@@ -4,7 +4,7 @@ import { SentInvitationsScreen } from '../invitations/SentInvitationsScreen';
 import { useAppHeaderOptions } from '../shared/navigation/headerOptions';
 import { MatchCreateScreen } from './MatchCreateScreen';
 import { MatchDetailScreen } from './MatchDetailScreen';
-import { MatchesSearchScreen } from './MatchesSearchScreen';
+import { MatchesHomeScreen } from './MatchesHomeScreen';
 import { MyMatchesScreen } from './MyMatchesScreen';
 
 export type MatchesStackParamList = {
@@ -22,7 +22,7 @@ export function MatchesStack() {
   const headerOptions = useAppHeaderOptions();
   return (
     <Stack.Navigator screenOptions={{ ...headerOptions, headerShown: false }}>
-      <Stack.Screen name="MatchesHome" component={MatchesSearchScreen} />
+      <Stack.Screen name="MatchesHome" component={MatchesHomeScreen} />
       <Stack.Screen name="MatchDetail" component={MatchDetailScreen} options={{ headerShown: true, title: 'Encuentro' }} />
       <Stack.Screen name="MatchCreate" component={MatchCreateScreen} options={{ headerShown: true, title: 'Crear encuentro' }} />
       <Stack.Screen name="MyMatches" component={MyMatchesScreen} options={{ headerShown: true, title: 'Mis encuentros' }} />

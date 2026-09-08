@@ -34,13 +34,19 @@ function encuentroDeSobra(overrides: Partial<Record<string, unknown>> = {}) {
     canchaId: null,
     titulo: 'Partido',
     descripcion: null,
-    nivel: 'INTERMEDIO',
+    nivel: 'RECREATIVO',
     cupoMaximo: 4,
     cuposRestantes: 2,
     inicio: enTresHoras,
     fin: new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(),
     estado: 'ABIERTO',
     creadoEn: '2026-08-01T00:00:00Z',
+    municipioId: null,
+    rangoEdad: null,
+    edadMinima: null,
+    edadMaxima: null,
+    genero: 'MIXTO',
+    tipoInvitacion: 'ABIERTA',
     participantes: [{ usuarioId: 'u1', nombre: 'Ana', fotoUrl: null, esOrganizador: true }],
     ...overrides,
   };
@@ -141,6 +147,27 @@ describe('MatchDetailScreen', () => {
     await waitFor(() => {
       expect(getByTestId('encuentro-suspendido')).toBeTruthy();
     });
+  });
+
+  it('muestra género, rango de edad y tipo de invitación', async () => {
+    obtenerEncuentroMock.mockResolvedValue(encuentroDeSobra({ genero: 'FEMENINO', rangoEdad: 'PERSONALIZADO', edadMinima: 18, edadMaxima: 30 }));
+
+    const { getByText } = await renderWithProviders(<MatchDetailScreen />);
+
+    await waitFor(() => {
+      expect(getByText('Género: Femenino')).toBeTruthy();
+      expect(getByText('Rango de edad: Personalizado (18-30 años)')).toBeTruthy();
+      expect(getByText(/Invitación: Abierta/)).toBeTruthy();
+    });
+  });
+
+  it('un encuentro CERRADA no muestra "Unirse" aunque haya cupo', async () => {
+    obtenerEncuentroMock.mockResolvedValue(encuentroDeSobra({ tipoInvitacion: 'CERRADA' }));
+
+    const { getByTestId, queryByTestId } = await renderWithProviders(<MatchDetailScreen />);
+    await waitFor(() => expect(getByTestId('encuentro-tipo-invitacion')).toBeTruthy());
+
+    expect(queryByTestId('encuentro-unirse')).toBeNull();
   });
 
   it('encuentro inexistente (404) muestra "no disponible"', async () => {

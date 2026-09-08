@@ -6,12 +6,16 @@ import { Controller, useForm, useWatch } from 'react-hook-form';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { Avatar, HelperText, SegmentedButtons, Text } from 'react-native-paper';
 
+import { useAdminCourtsSummary } from '../admin/hooks/useAdminCourtsSummary';
+import { useAdminPlayersSummary } from '../admin/hooks/useAdminPlayersSummary';
 import { UbicacionSelect, type UbicacionValue } from '../locations/components/UbicacionSelect';
 import { ApiError } from '../shared/api/httpClient';
 import { useLogout } from '../identity/hooks/useLogout';
 import { AppButton } from '../shared/components/Button';
+import { AppCard } from '../shared/components/Card';
 import { AppModal } from '../shared/components/AppModal';
 import { AppTextField } from '../shared/components/Input';
+import { ErrorState } from '../shared/components/ErrorState';
 import { LoadingState } from '../shared/components/LoadingState';
 import { useSessionStore } from '../shared/session/sessionStore';
 import { spacing } from '../shared/theme/theme';
@@ -51,6 +55,9 @@ export function MyProfileScreen() {
   const actualizar = useUpdatePlayerMe();
   const subirFoto = usePlayerPhotoUpload();
   const logout = useLogout();
+  const esAdmin = rol === 'ADMIN';
+  const resumenJugadores = useAdminPlayersSummary(esAdmin);
+  const resumenCanchas = useAdminCourtsSummary(esAdmin);
 
   const [errorFoto, setErrorFoto] = useState<string | null>(null);
   // D3/D4 de design.md: el valor inicial se captura una única vez al montar (inicializador
@@ -360,6 +367,69 @@ export function MyProfileScreen() {
         </AppButton>
       ) : null}
 
+      {esAdmin ? (
+        <View style={styles.panelesAdmin} testID="perfil-admin-resumenes">
+          <Text variant="titleMedium" style={styles.tituloAdmin}>
+            Resumen de la plataforma
+          </Text>
+
+          <AppCard testID="perfil-admin-resumen-jugadores" style={styles.tarjetaResumen}>
+            <AppCard.Title title="Jugadores" />
+            {resumenJugadores.isLoading ? (
+              <LoadingState testID="perfil-admin-resumen-jugadores-cargando" />
+            ) : resumenJugadores.isError ? (
+              <ErrorState onRetry={() => resumenJugadores.refetch()} />
+            ) : (
+              <View style={styles.contenidoResumen}>
+                <Text variant="bodyMedium">Total: {resumenJugadores.data!.total}</Text>
+                <Text variant="bodyMedium">Básicos: {resumenJugadores.data!.basicos}</Text>
+                <Text variant="bodyMedium">Premium: {resumenJugadores.data!.premium}</Text>
+              </View>
+            )}
+          </AppCard>
+
+          <AppCard testID="perfil-admin-resumen-canchas" style={styles.tarjetaResumen}>
+            <AppCard.Title title="Canchas" />
+            {resumenCanchas.isLoading ? (
+              <LoadingState testID="perfil-admin-resumen-canchas-cargando" />
+            ) : resumenCanchas.isError ? (
+              <ErrorState onRetry={() => resumenCanchas.refetch()} />
+            ) : (
+              <View style={styles.contenidoResumen}>
+                <Text variant="bodyMedium">Total: {resumenCanchas.data!.total}</Text>
+                <Text variant="bodyMedium">Activas: {resumenCanchas.data!.activas}</Text>
+                <Text variant="bodyMedium">Inactivas: {resumenCanchas.data!.inactivas}</Text>
+              </View>
+            )}
+          </AppCard>
+
+          <AppButton
+            variant="outline"
+            testID="perfil-admin-listado-equipos"
+            onPress={() => navigation.navigate('AdminTeams')}
+            style={styles.boton}
+          >
+            Ver todos los equipos
+          </AppButton>
+          <AppButton
+            variant="outline"
+            testID="perfil-admin-listado-encuentros"
+            onPress={() => navigation.navigate('AdminMatches')}
+            style={styles.boton}
+          >
+            Ver todos los encuentros
+          </AppButton>
+          <AppButton
+            variant="outline"
+            testID="perfil-admin-listado-torneos"
+            onPress={() => navigation.navigate('AdminTournaments')}
+            style={styles.boton}
+          >
+            Ver todos los torneos
+          </AppButton>
+        </View>
+      ) : null}
+
       <AppButton variant="ghost" onPress={() => logout.mutate()} loading={logout.isPending} style={styles.boton}>
         Cerrar sesión
       </AppButton>
@@ -407,6 +477,20 @@ const styles = StyleSheet.create({
   contenidoBienvenida: {
     padding: spacing.lg,
     gap: spacing.sm,
+  },
+  panelesAdmin: {
+    marginTop: spacing.md,
+  },
+  tituloAdmin: {
+    marginBottom: spacing.sm,
+  },
+  tarjetaResumen: {
+    marginBottom: spacing.sm,
+  },
+  contenidoResumen: {
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.md,
+    gap: spacing.xs,
   },
   tituloBienvenida: {
     marginBottom: spacing.xs,

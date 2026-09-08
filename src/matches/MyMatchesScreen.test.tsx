@@ -24,7 +24,7 @@ const ENCUENTRO_ORGANIZADOR = {
   canchaId: null,
   titulo: 'Mi encuentro',
   descripcion: null,
-  nivel: 'INTERMEDIO',
+  nivel: 'RECREATIVO',
   cupoMaximo: 4,
   cuposRestantes: 3,
   inicio: '2026-09-01T18:00:00Z',
@@ -34,7 +34,13 @@ const ENCUENTRO_ORGANIZADOR = {
   miRol: 'ORGANIZADOR',
 };
 
-const ENCUENTRO_PARTICIPANTE = { ...ENCUENTRO_ORGANIZADOR, id: 'e2', titulo: 'Encuentro ajeno', miRol: 'PARTICIPANTE' };
+const ENCUENTRO_PARTICIPANTE = {
+  ...ENCUENTRO_ORGANIZADOR,
+  id: 'e2',
+  titulo: 'Encuentro ajeno',
+  miRol: 'PARTICIPANTE',
+  inicio: '2026-09-05T18:00:00Z',
+};
 
 describe('MyMatchesScreen', () => {
   beforeEach(() => {
@@ -42,15 +48,28 @@ describe('MyMatchesScreen', () => {
     useSessionStore.setState({ sesion: SESION, hidratada: true });
   });
 
-  it('muestra los encuentros propios con el rol correspondiente', async () => {
+  it('muestra los encuentros propios con el rol, nivel y estado correspondiente', async () => {
     obtenerMisEncuentrosMock.mockResolvedValue({ items: [ENCUENTRO_ORGANIZADOR, ENCUENTRO_PARTICIPANTE] });
 
     const { getByText } = await renderWithProviders(<MyMatchesScreen />);
 
     await waitFor(() => {
-      expect(getByText('Organizador')).toBeTruthy();
-      expect(getByText('Participante')).toBeTruthy();
+      expect(getByText('Organizador — Recreativo — Abierto')).toBeTruthy();
+      expect(getByText('Participante — Recreativo — Abierto')).toBeTruthy();
     });
+  });
+
+  it('muestra el filtro por fecha sin filtrar hasta que se elige una', async () => {
+    obtenerMisEncuentrosMock.mockResolvedValue({ items: [ENCUENTRO_ORGANIZADOR, ENCUENTRO_PARTICIPANTE] });
+
+    const { getByTestId, getByText, queryByTestId } = await renderWithProviders(<MyMatchesScreen />);
+
+    await waitFor(() => {
+      expect(getByTestId('mis-encuentros-fecha')).toBeTruthy();
+      expect(getByText('Mi encuentro')).toBeTruthy();
+      expect(getByText('Encuentro ajeno')).toBeTruthy();
+    });
+    expect(queryByTestId('mis-encuentros-limpiar-fecha')).toBeNull();
   });
 
   it('estado vacío cuando no organiza ni participa en ningún encuentro', async () => {

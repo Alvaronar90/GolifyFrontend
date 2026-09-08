@@ -1,6 +1,9 @@
 /** DTOs del contrato de backend citado en proposal.md (matches). */
 
-export type Nivel = 'PRINCIPIANTE' | 'INTERMEDIO' | 'AVANZADO';
+export type Nivel = 'ENTRENAMIENTO' | 'RECREATIVO' | 'COMPETITIVO';
+export type RangoEdad = 'INFANTIL' | 'JUVENIL' | 'LIBRE' | 'SENIOR' | 'PERSONALIZADO';
+export type Genero = 'MASCULINO' | 'FEMENINO' | 'MIXTO';
+export type TipoInvitacion = 'ABIERTA' | 'CERRADA';
 export type RolEnEncuentro = 'ORGANIZADOR' | 'PARTICIPANTE';
 
 export interface Match {
@@ -10,6 +13,7 @@ export interface Match {
   organizadorFotoUrl: string | null;
   reservaId: string | null;
   canchaId: string | null;
+  municipioId: number | null;
   titulo: string;
   descripcion: string | null;
   nivel: Nivel;
@@ -18,6 +22,11 @@ export interface Match {
   inicio: string;
   fin: string;
   estado: string;
+  rangoEdad: RangoEdad | null;
+  edadMinima: number | null;
+  edadMaxima: number | null;
+  genero: Genero;
+  tipoInvitacion: TipoInvitacion;
   creadoEn: string;
 }
 
@@ -44,6 +53,11 @@ export interface CreateMatchRequest {
   reservaId?: string;
   inicio?: string;
   fin?: string;
+  rangoEdad?: RangoEdad;
+  edadMinima?: number;
+  edadMaxima?: number;
+  genero?: Genero;
+  tipoInvitacion?: TipoInvitacion;
 }
 
 export interface CancelMatchRequest {

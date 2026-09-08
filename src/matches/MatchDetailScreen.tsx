@@ -30,6 +30,34 @@ const ETIQUETA_ESTADO: Record<string, string> = {
   SUSPENDIDO: 'Suspendido',
 };
 
+const ETIQUETA_RANGO_EDAD: Record<string, string> = {
+  INFANTIL: 'Infantil',
+  JUVENIL: 'Juvenil',
+  LIBRE: 'Libre',
+  SENIOR: 'Senior',
+};
+
+const ETIQUETA_GENERO: Record<string, string> = {
+  MASCULINO: 'Masculino',
+  FEMENINO: 'Femenino',
+  MIXTO: 'Mixto',
+};
+
+const ETIQUETA_TIPO_INVITACION: Record<string, string> = {
+  ABIERTA: 'Abierta',
+  CERRADA: 'Cerrada',
+};
+
+function etiquetaRangoEdad(encuentro: { rangoEdad: string | null; edadMinima: number | null; edadMaxima: number | null }): string | null {
+  if (!encuentro.rangoEdad) {
+    return null;
+  }
+  if (encuentro.rangoEdad === 'PERSONALIZADO') {
+    return `Personalizado (${encuentro.edadMinima}-${encuentro.edadMaxima} años)`;
+  }
+  return ETIQUETA_RANGO_EDAD[encuentro.rangoEdad] ?? encuentro.rangoEdad;
+}
+
 const ETIQUETA_ESTADO_ASISTENCIA: Record<string, string> = {
   PENDIENTE: 'Pendiente',
   ASISTIO: 'Asistió',
@@ -74,7 +102,7 @@ export function MatchDetailScreen() {
   const yaParticipa = encuentro.participantes.some((p) => p.usuarioId === usuarioId);
   const abierto = encuentro.estado === 'ABIERTO';
   const realizado = encuentro.estado === 'REALIZADO';
-  const puedeUnirse = abierto && !yaParticipa && encuentro.cuposRestantes > 0;
+  const puedeUnirse = abierto && !yaParticipa && encuentro.cuposRestantes > 0 && encuentro.tipoInvitacion === 'ABIERTA';
   const puedeSalir = abierto && yaParticipa && !esOrganizador;
   const puedeCancelar = abierto && esOrganizador;
   const puedeConvocar = abierto && esOrganizador && encuentroQuery.data.esFuturo;
@@ -148,6 +176,11 @@ export function MatchDetailScreen() {
       </Text>
       <Text variant="bodyMedium">
         Cupos: {encuentro.cuposRestantes}/{encuentro.cupoMaximo}
+      </Text>
+      <Text variant="bodyMedium">Género: {ETIQUETA_GENERO[encuentro.genero] ?? encuentro.genero}</Text>
+      {etiquetaRangoEdad(encuentro) ? <Text variant="bodyMedium">Rango de edad: {etiquetaRangoEdad(encuentro)}</Text> : null}
+      <Text variant="bodyMedium" testID="encuentro-tipo-invitacion">
+        Invitación: {ETIQUETA_TIPO_INVITACION[encuentro.tipoInvitacion] ?? encuentro.tipoInvitacion}
       </Text>
 
       {encuentro.estado === 'SUSPENDIDO' ? (
