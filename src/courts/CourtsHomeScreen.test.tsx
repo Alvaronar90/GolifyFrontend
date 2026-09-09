@@ -16,6 +16,7 @@ jest.mock('@react-navigation/native', () => ({
 const obtenerMisCanchasMock = courtsApi.obtenerMisCanchas as jest.Mock;
 const buscarCanchasMock = courtsApi.buscarCanchas as jest.Mock;
 const obtenerMiSolicitudDuenoMock = courtsApi.obtenerMiSolicitudDueno as jest.Mock;
+const listarCanchasPorEstadoMock = courtsApi.listarCanchasPorEstado as jest.Mock;
 const obtenerDepartamentosMock = locationsApi.obtenerDepartamentos as jest.Mock;
 
 const SESION_BASE = {
@@ -45,7 +46,7 @@ describe('CourtsHomeScreen', () => {
     expect(buscarCanchasMock).not.toHaveBeenCalled();
   });
 
-  it('rol distinto de DUENO_CANCHA ve la búsqueda de canchas', async () => {
+  it('rol distinto de DUENO_CANCHA/ADMIN ve la búsqueda de canchas', async () => {
     useSessionStore.setState({ sesion: { ...SESION_BASE, rol: 'JUGADOR_BASICO' }, hidratada: true });
 
     const { getByTestId } = await renderWithProviders(<CourtsHomeScreen />);
@@ -55,5 +56,20 @@ describe('CourtsHomeScreen', () => {
     });
     expect(buscarCanchasMock).not.toHaveBeenCalled();
     expect(obtenerMisCanchasMock).not.toHaveBeenCalled();
+  });
+
+  it('rol ADMIN ve el buscador administrativo por secciones (activas/inactivas)', async () => {
+    useSessionStore.setState({ sesion: { ...SESION_BASE, rol: 'ADMIN' }, hidratada: true });
+    listarCanchasPorEstadoMock.mockResolvedValue({ items: [], nextCursor: null });
+
+    const { getByTestId } = await renderWithProviders(<CourtsHomeScreen />);
+
+    await waitFor(() => {
+      expect(getByTestId('canchas-admin-activas-vacio')).toBeTruthy();
+      expect(getByTestId('canchas-admin-inactivas-vacio')).toBeTruthy();
+    });
+    expect(buscarCanchasMock).not.toHaveBeenCalled();
+    expect(obtenerMisCanchasMock).not.toHaveBeenCalled();
+    expect(listarCanchasPorEstadoMock).toHaveBeenCalled();
   });
 });

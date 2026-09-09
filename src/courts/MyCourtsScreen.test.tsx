@@ -7,9 +7,10 @@ import * as courtsApi from './api/courtsApi';
 import { MyCourtsScreen } from './MyCourtsScreen';
 
 jest.mock('./api/courtsApi');
+const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({ navigate: jest.fn() }),
+  useNavigation: () => ({ navigate: mockNavigate }),
 }));
 
 const obtenerMisCanchasMock = courtsApi.obtenerMisCanchas as jest.Mock;
@@ -38,7 +39,6 @@ const CANCHA_ACTIVA = {
   municipioId: 2874,
   municipioNombre: 'Pasto',
   estado: 'ACTIVA',
-  horarioAtencion: [],
   creadoEn: '2026-01-01T00:00:00Z',
   duenoUsuarioId: 'u1',
   duenoNombre: 'Dueño',
@@ -73,6 +73,17 @@ describe('MyCourtsScreen', () => {
     await waitFor(() => {
       expect(getByTestId('mis-canchas-vacio')).toBeTruthy();
     });
+  });
+
+  it('el botón "Disponibilidad" navega con el canchaId correcto', async () => {
+    obtenerMisCanchasMock.mockResolvedValue({ items: [CANCHA_ACTIVA] });
+
+    const { getByTestId } = await renderWithProviders(<MyCourtsScreen />);
+    await waitFor(() => expect(getByTestId('cancha-mia-disponibilidad-c1')).toBeTruthy());
+
+    await fireEvent.press(getByTestId('cancha-mia-disponibilidad-c1'));
+
+    expect(mockNavigate).toHaveBeenCalledWith('CourtAvailability', { canchaId: 'c1' });
   });
 
   it('desactivar una cancha activa actualiza el estado mostrado', async () => {

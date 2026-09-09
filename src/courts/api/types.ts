@@ -4,12 +4,6 @@ export type EstadoCancha = 'ACTIVA' | 'INACTIVA';
 
 export type DiaSemana = 'LUNES' | 'MARTES' | 'MIERCOLES' | 'JUEVES' | 'VIERNES' | 'SABADO' | 'DOMINGO';
 
-export interface HorarioAtencion {
-  diaSemana: DiaSemana;
-  horaInicio: string;
-  horaFin: string;
-}
-
 export interface Court {
   id: string;
   nombre: string;
@@ -20,7 +14,6 @@ export interface Court {
   municipioId: number;
   municipioNombre: string;
   estado: EstadoCancha;
-  horarioAtencion: HorarioAtencion[];
   creadoEn: string;
   actualizadoEn?: string;
   duenoUsuarioId: string;
@@ -34,7 +27,40 @@ export interface CourtFormRequest {
   direccion: string;
   departamentoId: number;
   municipioId: number;
-  horarioAtencion?: HorarioAtencion[];
+}
+
+/** Disponibilidad configurable de la cancha (contrato de `cancha-disponibilidad-configurable`, ya
+ * archivado en el backend). */
+export type EstadoDia = 'DISPONIBLE' | 'NO_DISPONIBLE';
+export type EstadoFranja = 'DISPONIBLE' | 'NO_DISPONIBLE' | 'OCUPADA';
+
+export interface DiaDisponibilidad {
+  fecha: string;
+  estadoDia: EstadoDia;
+}
+
+export interface FranjaDisponibilidad {
+  horaInicio: string;
+  horaFin: string;
+  estado: EstadoFranja;
+}
+
+export interface DetalleDiaDisponibilidad {
+  fecha: string;
+  estadoDia: EstadoDia;
+  franjas: FranjaDisponibilidad[];
+}
+
+export interface AplicarConfiguracionBaseRequest {
+  anio: number;
+  meses: number[];
+  diasSemana: DiaSemana[];
+  horas: string[];
+}
+
+export interface AplicarConfiguracionBaseResponse {
+  fechasCreadas: number;
+  fechasYaExistentes: number;
 }
 
 export interface CourtsPage {

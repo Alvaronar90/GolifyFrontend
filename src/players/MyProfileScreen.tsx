@@ -356,17 +356,6 @@ export function MyProfileScreen() {
         </AppButton>
       ) : null}
 
-      {rol === 'ADMIN' ? (
-        <AppButton
-          variant="outline"
-          testID="perfil-admin-buscar-canchas"
-          onPress={() => navigation.navigate('CourtsAdminSearch')}
-          style={styles.boton}
-        >
-          Buscar canchas
-        </AppButton>
-      ) : null}
-
       {esAdmin ? (
         <View style={styles.panelesAdmin} testID="perfil-admin-resumenes">
           <Text variant="titleMedium" style={styles.tituloAdmin}>

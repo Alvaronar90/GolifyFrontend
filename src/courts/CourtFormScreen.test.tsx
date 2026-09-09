@@ -34,7 +34,6 @@ const CANCHA_EXISTENTE = {
   municipioId: 2874,
   municipioNombre: 'Pasto',
   estado: 'ACTIVA',
-  horarioAtencion: [],
   creadoEn: '2026-01-01T00:00:00Z',
   duenoUsuarioId: 'u1',
   duenoNombre: 'Dueño',
@@ -75,7 +74,6 @@ describe('CourtFormScreen', () => {
         direccion: 'Calle 2',
         departamentoId: 81,
         municipioId: 2874,
-        horarioAtencion: [],
       });
     });
   });
@@ -94,53 +92,6 @@ describe('CourtFormScreen', () => {
     await waitFor(() => {
       expect(getByText('Tu cancha fue creada y quedó pendiente de activación. Solicitá la activación desde el panel de tus canchas.')).toBeTruthy();
     });
-  });
-
-  it('define un horario de atención y lo envía en el registro', async () => {
-    mockUseRoute.mockReturnValue({ params: {} });
-    registrarCanchaMock.mockResolvedValue(CANCHA_EXISTENTE);
-
-    const { getByTestId, getByText } = await renderWithProviders(<CourtFormScreen />);
-
-    await fireEvent.changeText(getByTestId('cancha-form-nombre'), 'Cancha Nueva');
-    await fireEvent.changeText(getByTestId('cancha-form-direccion'), 'Calle 2');
-    await seleccionarUbicacion(getByTestId, getByText);
-
-    await fireEvent.press(getByTestId('horario-dia-LUNES'));
-    await fireEvent.changeText(getByTestId('horario-inicio-LUNES'), '08:00');
-    await fireEvent.changeText(getByTestId('horario-fin-LUNES'), '22:00');
-    await fireEvent.press(getByTestId('cancha-form-guardar'));
-
-    await waitFor(() => {
-      expect(registrarCanchaMock).toHaveBeenCalledWith({
-        nombre: 'Cancha Nueva',
-        descripcion: undefined,
-        direccion: 'Calle 2',
-        departamentoId: 81,
-        municipioId: 2874,
-        horarioAtencion: [{ diaSemana: 'LUNES', horaInicio: '08:00', horaFin: '22:00' }],
-      });
-    });
-  });
-
-  it('un rango horario inválido no llama al backend', async () => {
-    mockUseRoute.mockReturnValue({ params: {} });
-
-    const { getByTestId, getByText } = await renderWithProviders(<CourtFormScreen />);
-
-    await fireEvent.changeText(getByTestId('cancha-form-nombre'), 'Cancha Nueva');
-    await fireEvent.changeText(getByTestId('cancha-form-direccion'), 'Calle 2');
-    await seleccionarUbicacion(getByTestId, getByText);
-
-    await fireEvent.press(getByTestId('horario-dia-LUNES'));
-    await fireEvent.changeText(getByTestId('horario-inicio-LUNES'), '22:00');
-    await fireEvent.changeText(getByTestId('horario-fin-LUNES'), '08:00');
-    await fireEvent.press(getByTestId('cancha-form-guardar'));
-
-    await waitFor(() => {
-      expect(getByText('Revisá los horarios: la hora de inicio debe ser anterior a la de fin.')).toBeTruthy();
-    });
-    expect(registrarCanchaMock).not.toHaveBeenCalled();
   });
 
   it('intentar guardar sin nombre, dirección ni ubicación no llama al backend', async () => {
@@ -189,7 +140,6 @@ describe('CourtFormScreen', () => {
         direccion: 'Calle 2',
         departamentoId: 81,
         municipioId: 2874,
-        horarioAtencion: [],
       });
     });
   });

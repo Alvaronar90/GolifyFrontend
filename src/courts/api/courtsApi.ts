@@ -2,10 +2,16 @@ import { apiFetch } from '../../shared/api/httpClient';
 import type {
   ActivationRequest,
   ActivationRequestsPage,
+  AplicarConfiguracionBaseRequest,
+  AplicarConfiguracionBaseResponse,
   Court,
   CourtFormRequest,
   CourtsPage,
+  DetalleDiaDisponibilidad,
+  DiaDisponibilidad,
   EstadoCancha,
+  EstadoDia,
+  EstadoFranja,
   EstadoSolicitudActivacion,
   EstadoSolicitudDuenoCancha,
   OwnerApplication,
@@ -115,14 +121,20 @@ export function rechazarSolicitudActivacion(id: string): Promise<void> {
   return apiFetch<void>(`/courts/activation-requests/${id}/reject`, { method: 'POST' });
 }
 
-interface BuscarCanchasPorNombreParams {
-  nombre: string;
+interface ListarCanchasPorEstadoParams {
+  estado: EstadoCancha;
+  nombre?: string;
   cursor?: string;
   limit?: number;
 }
 
-export function buscarCanchasPorNombre({ nombre, cursor, limit }: BuscarCanchasPorNombreParams): Promise<CourtsPage> {
-  const params = new URLSearchParams({ nombre });
+/** Listado administrativo por estado (rol ADMIN), con nombre como filtro opcional — contrato de
+ * `admin-canchas-por-estado` ya archivado en el backend. */
+export function listarCanchasPorEstado({ estado, nombre, cursor, limit }: ListarCanchasPorEstadoParams): Promise<CourtsPage> {
+  const params = new URLSearchParams({ estado });
+  if (nombre) {
+    params.set('nombre', nombre);
+  }
   if (cursor) {
     params.set('cursor', cursor);
   }
@@ -130,4 +142,43 @@ export function buscarCanchasPorNombre({ nombre, cursor, limit }: BuscarCanchasP
     params.set('limit', String(limit));
   }
   return apiFetch<CourtsPage>(`/courts?${params.toString()}`);
+}
+
+/** Disponibilidad configurable de la cancha (contrato de `cancha-disponibilidad-configurable`, ya
+ * archivado en el backend). */
+export function aplicarConfiguracionBaseDisponibilidad(
+  canchaId: string,
+  datos: AplicarConfiguracionBaseRequest,
+): Promise<AplicarConfiguracionBaseResponse> {
+  return apiFetch<AplicarConfiguracionBaseResponse>(`/courts/${canchaId}/availability/base-config`, {
+    method: 'POST',
+    body: JSON.stringify(datos),
+  });
+}
+
+export function obtenerCalendarioDisponibilidad(canchaId: string, anio: number, mes: number): Promise<{ items: DiaDisponibilidad[] }> {
+  return apiFetch<{ items: DiaDisponibilidad[] }>(`/courts/${canchaId}/availability?anio=${anio}&mes=${mes}`);
+}
+
+export function obtenerDetalleDiaDisponibilidad(canchaId: string, fecha: string): Promise<DetalleDiaDisponibilidad> {
+  return apiFetch<DetalleDiaDisponibilidad>(`/courts/${canchaId}/availability/${fecha}`);
+}
+
+export function editarEstadoDiaDisponibilidad(canchaId: string, fecha: string, estadoDia: EstadoDia): Promise<DetalleDiaDisponibilidad> {
+  return apiFetch<DetalleDiaDisponibilidad>(`/courts/${canchaId}/availability/${fecha}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ estadoDia }),
+  });
+}
+
+export function editarFranjaDisponibilidad(
+  canchaId: string,
+  fecha: string,
+  horaInicio: string,
+  estado: EstadoFranja,
+): Promise<DetalleDiaDisponibilidad> {
+  return apiFetch<DetalleDiaDisponibilidad>(`/courts/${canchaId}/availability/${fecha}/slots/${horaInicio}`, {
+    method: 'PUT',
+    body: JSON.stringify({ estado }),
+  });
 }

@@ -64,11 +64,12 @@ function AccionActivacion({ canchaId }: AccionActivacionProps) {
 interface CourtListItemProps {
   court: Court;
   onEditar: () => void;
+  onDisponibilidad: () => void;
   onMediosDePago: () => void;
   onComprobantes: () => void;
 }
 
-function CourtListItem({ court, onEditar, onMediosDePago, onComprobantes }: CourtListItemProps) {
+function CourtListItem({ court, onEditar, onDisponibilidad, onMediosDePago, onComprobantes }: CourtListItemProps) {
   const cambiarEstado = useUpdateCourtStatus(court.id);
 
   return (
@@ -91,6 +92,9 @@ function CourtListItem({ court, onEditar, onMediosDePago, onComprobantes }: Cour
         ) : (
           <AccionActivacion canchaId={court.id} />
         )}
+        <AppButton variant="ghost" testID={`cancha-mia-disponibilidad-${court.id}`} onPress={onDisponibilidad}>
+          Disponibilidad
+        </AppButton>
         <AppButton variant="ghost" testID={`cancha-mia-medios-${court.id}`} onPress={onMediosDePago}>
           Medios de pago
         </AppButton>
@@ -146,6 +150,7 @@ function PanelDeCanchas() {
           <CourtListItem
             court={item}
             onEditar={() => navigation.navigate('CourtForm', { canchaId: item.id })}
+            onDisponibilidad={() => navigation.navigate('CourtAvailability', { canchaId: item.id })}
             onMediosDePago={() => navigation.navigate('PaymentMethods', { canchaId: item.id })}
             onComprobantes={() => navigation.navigate('PaymentProofs', { canchaId: item.id })}
           />

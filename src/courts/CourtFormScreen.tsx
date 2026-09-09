@@ -13,14 +13,6 @@ import { EmptyState } from '../shared/components/EmptyState';
 import { LoadingState } from '../shared/components/LoadingState';
 import { UbicacionSelect, type UbicacionValue } from '../locations/components/UbicacionSelect';
 import { spacing } from '../shared/theme/theme';
-import {
-  HorarioAtencionEditor,
-  horarioDesdeLista,
-  horarioTieneRangoInvalido,
-  horarioVacio,
-  listaDesdeHorario,
-  type HorarioSemanal,
-} from './components/HorarioAtencionEditor';
 import { useCourt } from './hooks/useCourt';
 import { useRegisterCourt } from './hooks/useRegisterCourt';
 import { useUpdateCourt } from './hooks/useUpdateCourt';
@@ -46,8 +38,6 @@ export function CourtFormScreen() {
   const registrar = useRegisterCourt();
   const editar = useUpdateCourt(canchaId ?? '');
   const perfilYaCargado = useRef(false);
-  const [horario, setHorario] = useState<HorarioSemanal>(horarioVacio());
-  const [horarioInvalido, setHorarioInvalido] = useState(false);
   const [mostrarCreada, setMostrarCreada] = useState(false);
 
   const {
@@ -73,7 +63,6 @@ export function CourtFormScreen() {
         departamentoId: cancha.departamentoId,
         municipioId: cancha.municipioId,
       });
-      setHorario(horarioDesdeLista(cancha.horarioAtencion));
       perfilYaCargado.current = true;
     }
   }, [canchaId, canchaExistente.data, reset]);
@@ -92,11 +81,6 @@ export function CourtFormScreen() {
     if (valores.departamentoId == null || valores.municipioId == null) {
       return;
     }
-    if (horarioTieneRangoInvalido(horario)) {
-      setHorarioInvalido(true);
-      return;
-    }
-    setHorarioInvalido(false);
     try {
       await mutacion.mutateAsync({
         nombre: valores.nombre,
@@ -104,7 +88,6 @@ export function CourtFormScreen() {
         direccion: valores.direccion,
         departamentoId: valores.departamentoId,
         municipioId: valores.municipioId,
-        horarioAtencion: listaDesdeHorario(horario),
       });
       if (canchaId) {
         navigation.goBack();
@@ -180,13 +163,6 @@ export function CourtFormScreen() {
       {errors.departamentoId || errors.municipioId ? (
         <HelperText type="error" visible testID="cancha-form-ubicacion-error">
           Seleccioná departamento y municipio.
-        </HelperText>
-      ) : null}
-
-      <HorarioAtencionEditor value={horario} onChange={setHorario} />
-      {horarioInvalido ? (
-        <HelperText type="error" visible testID="cancha-form-horario-error">
-          Revisá los horarios: la hora de inicio debe ser anterior a la de fin.
         </HelperText>
       ) : null}
 

@@ -9,7 +9,9 @@ export function useUpdateCourtStatus(id: string) {
   return useMutation({
     mutationFn: (estado: EstadoCancha) => cambiarEstadoCancha(id, estado),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['courts', 'mine'] });
+      // Prefijo completo: cubre 'mine' (dueño) y 'admin' (las dos secciones de
+      // CourtsAdminSearchScreen) sin tener que enumerar cada query key consumidora.
+      queryClient.invalidateQueries({ queryKey: ['courts'] });
     },
   });
 }

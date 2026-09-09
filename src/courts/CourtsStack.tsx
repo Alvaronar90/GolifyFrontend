@@ -6,6 +6,7 @@ import { MyBookingsScreen } from '../bookings/MyBookingsScreen';
 import { PaymentMethodsScreen } from '../bookings/PaymentMethodsScreen';
 import { PaymentProofsScreen } from '../bookings/PaymentProofsScreen';
 import { useAppHeaderOptions } from '../shared/navigation/headerOptions';
+import { CourtAvailabilityScreen } from './CourtAvailabilityScreen';
 import { CourtDetailScreen } from './CourtDetailScreen';
 import { CourtFormScreen } from './CourtFormScreen';
 import { CourtsHomeScreen } from './CourtsHomeScreen';
@@ -14,6 +15,7 @@ export type CourtsStackParamList = {
   CourtsHome: undefined;
   CourtDetail: { canchaId: string };
   CourtForm: { canchaId?: string };
+  CourtAvailability: { canchaId: string };
   BookingCreate: { canchaId: string };
   BookingDetail: { reservaId: string };
   MyBookings: undefined;
@@ -33,6 +35,11 @@ export function CourtsStack() {
       <Stack.Screen name="CourtsHome" component={CourtsHomeScreen} />
       <Stack.Screen name="CourtDetail" component={CourtDetailScreen} options={{ headerShown: true, title: 'Cancha' }} />
       <Stack.Screen name="CourtForm" component={CourtFormScreen} options={{ headerShown: true, title: 'Cancha' }} />
+      <Stack.Screen
+        name="CourtAvailability"
+        component={CourtAvailabilityScreen}
+        options={{ headerShown: true, title: 'Disponibilidad' }}
+      />
       <Stack.Screen name="BookingCreate" component={BookingCreateScreen} options={{ headerShown: true, title: 'Reservar' }} />
       <Stack.Screen name="BookingDetail" component={BookingDetailScreen} options={{ headerShown: true, title: 'Reserva' }} />
       <Stack.Screen name="MyBookings" component={MyBookingsScreen} options={{ headerShown: true, title: 'Mis reservas' }} />

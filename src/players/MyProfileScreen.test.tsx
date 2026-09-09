@@ -277,7 +277,6 @@ describe('MyProfileScreen', () => {
 
     await waitFor(() => {
       expect(getByTestId('perfil-admin-solicitudes-activacion')).toBeTruthy();
-      expect(getByTestId('perfil-admin-buscar-canchas')).toBeTruthy();
     });
   });
 
@@ -288,7 +287,6 @@ describe('MyProfileScreen', () => {
 
     await waitFor(() => expect(getByTestId('perfil-mi-plan')).toBeTruthy());
     expect(queryByTestId('perfil-admin-solicitudes-activacion')).toBeNull();
-    expect(queryByTestId('perfil-admin-buscar-canchas')).toBeNull();
   });
 
   it('con rol ADMIN se muestran los resúmenes de jugadores/canchas y los botones de listados', async () => {
