@@ -20,9 +20,15 @@ const MUNICIPIOS_NARINO = [
   { id: 11, codigo: '52002', descripcion: 'Albán' },
 ];
 
-function ControladorDePrueba() {
-  const [value, setValue] = useState<UbicacionValue>({ departamentoId: null, municipioId: null });
-  return <UbicacionSelect value={value} onChange={setValue} />;
+function ControladorDePrueba({
+  inicial = { departamentoId: null, municipioId: null },
+  permitirTodos = false,
+}: {
+  inicial?: UbicacionValue;
+  permitirTodos?: boolean;
+}) {
+  const [value, setValue] = useState<UbicacionValue>(inicial);
+  return <UbicacionSelect value={value} onChange={setValue} permitirTodos={permitirTodos} />;
 }
 
 describe('UbicacionSelect', () => {
@@ -101,6 +107,43 @@ describe('UbicacionSelect', () => {
     await waitFor(() => {
       expect(getByTestId('ubicacion-municipio-error')).toBeTruthy();
     });
+    expect(getByTestId('ubicacion-departamento').props.value).toBe('Nariño');
+  });
+
+  it('sin permitirTodos no ofrece la opción "Todos"', async () => {
+    const { getByTestId, getByText, queryByTestId } = await renderWithProviders(<ControladorDePrueba />);
+
+    await fireEvent.press(getByTestId('ubicacion-departamento-icono'));
+    await waitFor(() => expect(getByText('Nariño')).toBeTruthy());
+    expect(queryByTestId('ubicacion-departamento-todos')).toBeNull();
+    expect(getByTestId('ubicacion-departamento').props.value).toBe('');
+  });
+
+  it('con permitirTodos muestra "Todos" sin selección y elegirlo limpia departamento y municipio', async () => {
+    const { getByTestId } = await renderWithProviders(
+      <ControladorDePrueba inicial={{ departamentoId: 1, municipioId: 10 }} permitirTodos />,
+    );
+    await waitFor(() => expect(getByTestId('ubicacion-municipio').props.value).toBe('Pasto'));
+
+    await fireEvent.press(getByTestId('ubicacion-departamento-icono'));
+    await waitFor(() => expect(getByTestId('ubicacion-departamento-todos')).toBeTruthy());
+    await fireEvent.press(getByTestId('ubicacion-departamento-todos'));
+
+    await waitFor(() => expect(getByTestId('ubicacion-departamento').props.value).toBe('Todos'));
+    expect(getByTestId('ubicacion-municipio').props.value).toBe('');
+  });
+
+  it('con permitirTodos, "Todos" en municipio conserva el departamento', async () => {
+    const { getByTestId } = await renderWithProviders(
+      <ControladorDePrueba inicial={{ departamentoId: 1, municipioId: 10 }} permitirTodos />,
+    );
+    await waitFor(() => expect(getByTestId('ubicacion-municipio').props.value).toBe('Pasto'));
+
+    await fireEvent.press(getByTestId('ubicacion-municipio-icono'));
+    await waitFor(() => expect(getByTestId('ubicacion-municipio-todos')).toBeTruthy());
+    await fireEvent.press(getByTestId('ubicacion-municipio-todos'));
+
+    await waitFor(() => expect(getByTestId('ubicacion-municipio').props.value).toBe('Todos'));
     expect(getByTestId('ubicacion-departamento').props.value).toBe('Nariño');
   });
 });

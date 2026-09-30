@@ -2,11 +2,14 @@ import { fireEvent, waitFor } from '@testing-library/react-native';
 
 import { renderWithProviders } from '../shared/testUtils/renderWithProviders';
 import * as locationsApi from '../locations/api/locationsApi';
+import * as playersApi from '../players/api/playersApi';
+import { useSessionStore } from '../shared/session/sessionStore';
 import * as courtsApi from './api/courtsApi';
 import { CourtsSearchScreen } from './CourtsSearchScreen';
 
 jest.mock('./api/courtsApi');
 jest.mock('../locations/api/locationsApi');
+jest.mock('../players/api/playersApi');
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ navigate: jest.fn() }),
@@ -15,6 +18,7 @@ jest.mock('@react-navigation/native', () => ({
 const buscarCanchasMock = courtsApi.buscarCanchas as jest.Mock;
 const obtenerDepartamentosMock = locationsApi.obtenerDepartamentos as jest.Mock;
 const obtenerMunicipiosMock = locationsApi.obtenerMunicipios as jest.Mock;
+const obtenerMiPerfilMock = playersApi.obtenerMiPerfil as jest.Mock;
 
 const DEPARTAMENTOS = [{ id: 81, codigo: '52', descripcion: 'Nariño' }];
 const MUNICIPIOS_NARINO = [{ id: 2874, codigo: '52001', descripcion: 'Pasto' }];
@@ -49,6 +53,7 @@ async function seleccionarUbicacion(getByTestId: (id: string) => any, getByText:
 describe('CourtsSearchScreen', () => {
   beforeEach(() => {
     jest.resetAllMocks();
+    useSessionStore.setState({ sesion: null, hidratada: true });
     obtenerDepartamentosMock.mockResolvedValue(DEPARTAMENTOS);
     obtenerMunicipiosMock.mockResolvedValue(MUNICIPIOS_NARINO);
   });
@@ -60,6 +65,34 @@ describe('CourtsSearchScreen', () => {
       expect(getByTestId('canchas-sin-municipio')).toBeTruthy();
     });
     expect(buscarCanchasMock).not.toHaveBeenCalled();
+  });
+
+  it('con sesión, preselecciona el municipio del perfil y busca sin que el usuario elija nada', async () => {
+    useSessionStore.setState({
+      sesion: { accessToken: 'a', refreshToken: 'r', usuarioId: 'u1', rol: 'JUGADOR_BASICO', email: 'ana@test.com', estado: 'ACTIVA' },
+      hidratada: true,
+    });
+    obtenerMiPerfilMock.mockResolvedValue({
+      usuarioId: 'u1',
+      nombre: 'Ana',
+      generoBase: null,
+      juegaMixto: false,
+      departamentoId: 81,
+      departamentoNombre: 'Nariño',
+      municipioId: 2874,
+      municipioNombre: 'Pasto',
+      nivelPreferido: null,
+      fotoUrl: null,
+      edad: 30,
+    });
+    buscarCanchasMock.mockResolvedValue({ items: [CANCHA_1], nextCursor: null });
+
+    const { getByTestId } = await renderWithProviders(<CourtsSearchScreen />);
+
+    await waitFor(() => {
+      expect(buscarCanchasMock).toHaveBeenCalledWith(expect.objectContaining({ municipioId: 2874 }));
+      expect(getByTestId('cancha-item-c1')).toBeTruthy();
+    });
   });
 
   it('muestra los resultados de la búsqueda tras seleccionar municipio', async () => {

@@ -2,14 +2,16 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-import { Avatar, SegmentedButtons } from 'react-native-paper';
+import { Avatar } from 'react-native-paper';
 
-import { CIUDADES_DISPONIBLES } from '../shared/catalog';
+import { UbicacionSelect } from '../locations/components/UbicacionSelect';
+import { useUbicacionFiltro } from '../players/hooks/useUbicacionFiltro';
 import { AppButton } from '../shared/components/Button';
 import { AppTextField } from '../shared/components/Input';
 import { EmptyState } from '../shared/components/EmptyState';
 import { ErrorState } from '../shared/components/ErrorState';
 import { LoadingState } from '../shared/components/LoadingState';
+import { AppSelect } from '../shared/components/Select';
 import { spacing } from '../shared/theme/theme';
 import { useMySubscription } from '../subscriptions/hooks/useMySubscription';
 import { useTeamsSearch } from './hooks/useTeamsSearch';
@@ -24,18 +26,25 @@ const CATEGORIAS: { value: CategoriaEquipo | 'TODAS'; label: string }[] = [
 ];
 
 /** D1 de design.md: "Crear equipo" solo se muestra con Premium activo — el 403 del backend sigue
- * siendo la verificación real. Filtros nuevos de `equipos-invitacion-escudo`: `categoria` y
- * `nombre` (búsqueda libre); `departamento` no tiene control propio porque el catálogo de ciudades
- * de este repo (`CIUDADES_DISPONIBLES`) todavía mapea una ciudad a un único departamento — filtrar
- * por ciudad ya lo determina. */
+ * siendo la verificación real. Filtros: `categoria`, `nombre` (búsqueda libre) y ubicación
+ * (`UbicacionSelect` departamento → municipio, preseleccionada con la del perfil); el backend filtra
+ * `ciudad`/`departamento` por texto exacto, así que se envían los nombres del catálogo. */
 export function TeamsSearchScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<TeamsStackParamList>>();
-  const [ciudad, setCiudad] = useState<string | undefined>(undefined);
+  const ubicacion = useUbicacionFiltro();
   const [categoria, setCategoria] = useState<CategoriaEquipo | undefined>(undefined);
   const [nombre, setNombre] = useState('');
 
   const suscripcion = useMySubscription();
-  const busqueda = useTeamsSearch({ ciudad, categoria, nombre: nombre.trim() || undefined });
+  const busqueda = useTeamsSearch(
+    {
+      departamento: ubicacion.departamentoNombre,
+      ciudad: ubicacion.municipioNombre,
+      categoria,
+      nombre: nombre.trim() || undefined,
+    },
+    { enabled: ubicacion.listo },
+  );
   const equipos = busqueda.data?.pages.flatMap((pagina) => pagina.items) ?? [];
 
   return (
@@ -56,24 +65,18 @@ export function TeamsSearchScreen() {
 
       <AppTextField testID="equipos-buscar-nombre" label="Buscar por nombre" value={nombre} onChangeText={setNombre} />
 
-      <SegmentedButtons
-        value={ciudad ?? 'TODAS'}
-        onValueChange={(valor) => setCiudad(valor === 'TODAS' ? undefined : valor)}
-        buttons={[
-          { value: 'TODAS', label: 'Todas' },
-          ...CIUDADES_DISPONIBLES.map((opcion) => ({ value: opcion.ciudad, label: opcion.ciudad })),
-        ]}
-        style={styles.filtro}
-      />
+      <UbicacionSelect value={ubicacion.ubicacion} onChange={ubicacion.setUbicacion} permitirTodos />
 
-      <SegmentedButtons
+      <AppSelect
+        testID="equipos-filtro-categoria"
+        label="Categoría"
         value={categoria ?? 'TODAS'}
-        onValueChange={(valor) => setCategoria(valor === 'TODAS' ? undefined : (valor as CategoriaEquipo))}
-        buttons={CATEGORIAS}
+        onValueChange={(valor) => setCategoria(valor === 'TODAS' ? undefined : valor)}
+        options={CATEGORIAS}
         style={styles.filtro}
       />
 
-      {busqueda.isLoading ? (
+      {!ubicacion.listo || busqueda.isLoading ? (
         <LoadingState testID="equipos-cargando" />
       ) : busqueda.isError ? (
         <ErrorState onRetry={() => busqueda.refetch()} />

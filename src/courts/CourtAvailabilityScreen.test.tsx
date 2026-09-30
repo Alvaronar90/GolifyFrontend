@@ -1,5 +1,7 @@
 import { fireEvent, waitFor, within } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
+import { lightColors } from '../shared/theme/colors';
 import { renderWithProviders } from '../shared/testUtils/renderWithProviders';
 import * as courtsApi from './api/courtsApi';
 import { CourtAvailabilityScreen } from './CourtAvailabilityScreen';
@@ -66,12 +68,12 @@ describe('CourtAvailabilityScreen', () => {
   });
 
   it('cambiar el filtro de mes del calendario vuelve a consultar', async () => {
-    const { getByText } = await renderWithProviders(<CourtAvailabilityScreen />);
+    const { getByTestId } = await renderWithProviders(<CourtAvailabilityScreen />);
     await waitFor(() => expect(obtenerCalendarioDisponibilidadMock).toHaveBeenCalledWith('c1', ANIO_ACTUAL, MES_ACTUAL));
 
     const otroMes = MES_ACTUAL === 1 ? 2 : 1;
-    const etiquetaOtroMes = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'][otroMes - 1];
-    await fireEvent.press(getByText(etiquetaOtroMes));
+    await fireEvent.press(getByTestId('disponibilidad-filtro-mes'));
+    await fireEvent.press(getByTestId(`disponibilidad-filtro-mes-opcion-${otroMes}`));
 
     await waitFor(() => expect(obtenerCalendarioDisponibilidadMock).toHaveBeenCalledWith('c1', ANIO_ACTUAL, otroMes));
   });
@@ -139,6 +141,31 @@ describe('CourtAvailabilityScreen', () => {
     await waitFor(() => {
       expect(editarFranjaDisponibilidadMock).toHaveBeenCalledWith('c1', FECHA_1, '18:00', 'OCUPADA');
     });
+  });
+
+  it('el calendario muestra un encabezado con los 7 días de la semana', async () => {
+    obtenerCalendarioDisponibilidadMock.mockResolvedValue({ items: [{ fecha: FECHA_1, estadoDia: 'DISPONIBLE' }] });
+
+    const { getByTestId } = await renderWithProviders(<CourtAvailabilityScreen />);
+
+    await waitFor(() => expect(getByTestId('disponibilidad-calendario-encabezado')).toBeTruthy());
+    const encabezado = within(getByTestId('disponibilidad-calendario-encabezado'));
+    for (const dia of ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom']) {
+      expect(encabezado.getByText(dia)).toBeTruthy();
+    }
+  });
+
+  it('un mes sin ninguna configuración no pinta ningún día como disponible (verde)', async () => {
+    obtenerCalendarioDisponibilidadMock.mockResolvedValue(calendarioVacio());
+
+    const { getByTestId } = await renderWithProviders(<CourtAvailabilityScreen />);
+
+    await waitFor(() => expect(getByTestId(`disponibilidad-dia-${FECHA_1}`)).toBeTruthy());
+
+    const celda = getByTestId(`disponibilidad-dia-${FECHA_1}`);
+    const estilo = StyleSheet.flatten(celda.props.style);
+    expect(estilo.backgroundColor).not.toBe(lightColors.success);
+    expect(estilo.backgroundColor).toBe(lightColors.warning);
   });
 
   it('error de red al consultar el calendario muestra mensaje con opción de reintentar', async () => {

@@ -1,7 +1,7 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import { FlatList, StyleSheet, View } from 'react-native';
-import { Text } from 'react-native-paper';
+import { Chip, Divider, IconButton, Text, Tooltip, useTheme } from 'react-native-paper';
 
 import { ApiError } from '../shared/api/httpClient';
 import { AppButton } from '../shared/components/Button';
@@ -17,6 +17,46 @@ import { useSubmitOwnerApplication } from './hooks/useSubmitOwnerApplication';
 import { useUpdateCourtStatus } from './hooks/useUpdateCourtStatus';
 import type { Court } from './api/types';
 import type { CourtsStackParamList } from './CourtsStack';
+
+interface AccionIconoProps {
+  icono: string;
+  etiqueta: string;
+  testID: string;
+  onPress?: () => void;
+  cargando?: boolean;
+  deshabilitada?: boolean;
+  tono?: 'neutro' | 'positivo' | 'peligro';
+}
+
+/** Acción de la card como ícono: el nombre se ve en un tooltip (hover en web, pulsación larga en
+ * móvil) y siempre queda como `accessibilityLabel` — así las cinco acciones entran en una sola fila
+ * en vez de desbordar la card con botones de texto. */
+function AccionIcono({ icono, etiqueta, testID, onPress, cargando, deshabilitada, tono = 'neutro' }: AccionIconoProps) {
+  const theme = useTheme();
+  const colores = {
+    neutro: { fondo: theme.colors.surfaceVariant, icono: theme.colors.onSurfaceVariant },
+    positivo: { fondo: theme.colors.primaryContainer, icono: theme.colors.onPrimaryContainer },
+    peligro: { fondo: theme.colors.errorContainer, icono: theme.colors.onErrorContainer },
+  }[tono];
+
+  return (
+    <Tooltip title={etiqueta}>
+      <IconButton
+        testID={testID}
+        icon={icono}
+        mode="contained-tonal"
+        size={20}
+        containerColor={colores.fondo}
+        iconColor={colores.icono}
+        accessibilityLabel={etiqueta}
+        onPress={onPress}
+        loading={cargando}
+        disabled={deshabilitada || cargando}
+        style={styles.accion}
+      />
+    </Tooltip>
+  );
+}
 
 interface AccionActivacionProps {
   canchaId: string;
@@ -40,24 +80,26 @@ function AccionActivacion({ canchaId }: AccionActivacionProps) {
   const sinSolicitud = solicitud.isError;
   if (!sinSolicitud && solicitud.data?.estado === 'PENDIENTE') {
     return (
-      <AppButton variant="ghost" testID={`cancha-mia-activacion-pendiente-${canchaId}`} disabled>
-        En revisión
-      </AppButton>
+      <AccionIcono
+        icono="clock-outline"
+        etiqueta="Activación en revisión"
+        testID={`cancha-mia-activacion-pendiente-${canchaId}`}
+        deshabilitada
+      />
     );
   }
 
   const esReenvio = !sinSolicitud && solicitud.data?.estado === 'RECHAZADO';
 
   return (
-    <AppButton
-      variant="ghost"
+    <AccionIcono
+      icono={esReenvio ? 'send-outline' : 'send-check-outline'}
+      etiqueta={esReenvio ? 'Reenviar solicitud' : 'Solicitar activación'}
       testID={`cancha-mia-solicitar-activacion-${canchaId}`}
       onPress={() => enviar.mutate()}
-      loading={enviar.isPending}
-      disabled={enviar.isPending}
-    >
-      {esReenvio ? 'Reenviar solicitud' : 'Solicitar activación'}
-    </AppButton>
+      cargando={enviar.isPending}
+      tono="positivo"
+    />
   );
 }
 
@@ -71,37 +113,65 @@ interface CourtListItemProps {
 
 function CourtListItem({ court, onEditar, onDisponibilidad, onMediosDePago, onComprobantes }: CourtListItemProps) {
   const cambiarEstado = useUpdateCourtStatus(court.id);
+  const theme = useTheme();
+  const activa = court.estado === 'ACTIVA';
 
   return (
     <AppCard testID={`cancha-mia-${court.id}`} style={styles.tarjeta}>
-      <AppCard.Title title={court.nombre} subtitle={court.estado === 'ACTIVA' ? 'Activa' : 'Inactiva'} />
-      <AppCard.Actions>
-        <AppButton variant="ghost" testID={`cancha-mia-editar-${court.id}`} onPress={onEditar}>
-          Editar
-        </AppButton>
-        {court.estado === 'ACTIVA' ? (
-          <AppButton
-            variant="ghost"
+      <AppCard.Title
+        title={court.nombre}
+        titleVariant="titleMedium"
+        subtitle={court.direccion}
+        right={() => (
+          <Chip
+            compact
+            icon={activa ? 'check-circle' : 'pause-circle'}
+            style={[
+              styles.chipEstado,
+              { backgroundColor: activa ? theme.colors.primaryContainer : theme.colors.surfaceVariant },
+            ]}
+            textStyle={{ color: activa ? theme.colors.onPrimaryContainer : theme.colors.onSurfaceVariant }}
+          >
+            {activa ? 'Activa' : 'Inactiva'}
+          </Chip>
+        )}
+      />
+      <Divider />
+      <View style={styles.acciones}>
+        <View style={styles.grupoAcciones}>
+          <AccionIcono icono="pencil-outline" etiqueta="Editar" testID={`cancha-mia-editar-${court.id}`} onPress={onEditar} />
+          <AccionIcono
+            icono="calendar-clock"
+            etiqueta="Disponibilidad"
+            testID={`cancha-mia-disponibilidad-${court.id}`}
+            onPress={onDisponibilidad}
+          />
+          <AccionIcono
+            icono="credit-card-outline"
+            etiqueta="Medios de pago"
+            testID={`cancha-mia-medios-${court.id}`}
+            onPress={onMediosDePago}
+          />
+          <AccionIcono
+            icono="receipt-text-outline"
+            etiqueta="Comprobantes"
+            testID={`cancha-mia-comprobantes-${court.id}`}
+            onPress={onComprobantes}
+          />
+        </View>
+        {activa ? (
+          <AccionIcono
+            icono="power"
+            etiqueta="Desactivar"
             testID={`cancha-mia-toggle-${court.id}`}
             onPress={() => cambiarEstado.mutate('INACTIVA')}
-            loading={cambiarEstado.isPending}
-            disabled={cambiarEstado.isPending}
-          >
-            Desactivar
-          </AppButton>
+            cargando={cambiarEstado.isPending}
+            tono="peligro"
+          />
         ) : (
           <AccionActivacion canchaId={court.id} />
         )}
-        <AppButton variant="ghost" testID={`cancha-mia-disponibilidad-${court.id}`} onPress={onDisponibilidad}>
-          Disponibilidad
-        </AppButton>
-        <AppButton variant="ghost" testID={`cancha-mia-medios-${court.id}`} onPress={onMediosDePago}>
-          Medios de pago
-        </AppButton>
-        <AppButton variant="ghost" testID={`cancha-mia-comprobantes-${court.id}`} onPress={onComprobantes}>
-          Comprobantes
-        </AppButton>
-      </AppCard.Actions>
+      </View>
     </AppCard>
   );
 }
@@ -249,6 +319,23 @@ const styles = StyleSheet.create({
   },
   tarjeta: {
     marginBottom: spacing.sm,
+  },
+  chipEstado: {
+    marginRight: spacing.md,
+  },
+  acciones: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  grupoAcciones: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+  },
+  accion: {
+    margin: spacing.xs,
   },
   botonRegistrar: {
     marginBottom: spacing.md,

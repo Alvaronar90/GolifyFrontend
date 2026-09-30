@@ -74,9 +74,10 @@ describe('InvitationsInboxScreen', () => {
   it('filtrar por estado consulta con ese filtro', async () => {
     obtenerBandejaMock.mockResolvedValue({ items: [INVITACION_1], siguienteCursor: null });
 
-    const { getByText } = await renderWithProviders(<InvitationsInboxScreen />);
+    const { getByTestId, getByText } = await renderWithProviders(<InvitationsInboxScreen />);
     await waitFor(() => expect(obtenerBandejaMock).toHaveBeenCalled());
 
+    await fireEvent.press(getByTestId('invitaciones-filtro-estado'));
     await fireEvent.press(getByText('Pendientes'));
 
     await waitFor(() => {

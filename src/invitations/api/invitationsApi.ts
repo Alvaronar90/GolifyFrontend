@@ -50,6 +50,12 @@ export function obtenerEnviadas(tipoObjetivo: TipoObjetivoInvitacion, objetivoId
   return apiFetch<{ items: Invitation[] }>(`/invitations/sent?tipoObjetivo=${tipoObjetivo}&objetivoId=${objetivoId}`);
 }
 
+/** Invitaciones recibidas por el usuario para un objetivo concreto, la más reciente primero. */
+export function obtenerRecibidas(tipoObjetivo: TipoObjetivoInvitacion, objetivoId: string): Promise<{ items: Invitation[] }> {
+  const params = new URLSearchParams({ tipoObjetivo, objetivoId });
+  return apiFetch<{ items: Invitation[] }>(`/invitations/received?${params.toString()}`);
+}
+
 export function aceptarInvitacion(id: string, datos?: AcceptInvitationRequest): Promise<Invitation> {
   return apiFetch<Invitation>(`/invitations/${id}/accept`, {
     method: 'POST',

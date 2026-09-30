@@ -2,7 +2,7 @@ import { NavigationProp, ParamListBase, RouteProp, useNavigation, useRoute } fro
 import { useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { SegmentedButtons, Text } from 'react-native-paper';
+import { HelperText, SegmentedButtons, Text } from 'react-native-paper';
 
 import type { CourtsStackParamList } from '../courts/CourtsStack';
 import { ApiError } from '../shared/api/httpClient';
@@ -11,9 +11,11 @@ import { AppTextField } from '../shared/components/Input';
 import { EmptyState } from '../shared/components/EmptyState';
 import { ErrorState } from '../shared/components/ErrorState';
 import { LoadingState } from '../shared/components/LoadingState';
+import { useSessionStore } from '../shared/session/sessionStore';
 import { spacing } from '../shared/theme/theme';
 import { useBooking } from './hooks/useBooking';
 import { useCancelBooking } from './hooks/useCancelBooking';
+import { useFormalizeBooking } from './hooks/useFormalizeBooking';
 import { useDeclarePaymentProof } from './hooks/useDeclarePaymentProof';
 import { usePaymentMethods } from './hooks/usePaymentMethods';
 import type { MedioDePago } from './api/types';
@@ -36,6 +38,8 @@ export function BookingDetailScreen() {
   const { params } = useRoute<RouteProp<CourtsStackParamList, 'BookingDetail'>>();
   const reservaQuery = useBooking(params.reservaId);
   const cancelar = useCancelBooking(params.reservaId);
+  const formalizar = useFormalizeBooking(params.reservaId);
+  const usuarioId = useSessionStore((state) => state.sesion?.usuarioId);
   const [confirmandoCancelacion, setConfirmandoCancelacion] = useState(false);
   // Calculado en el onPress de "Cancelar reserva" (evento, no render) — Date.now() es impuro y
   // React lo prohíbe durante el render, incluso dentro de un useMemo (D3 de design.md). puedePagar
@@ -66,6 +70,10 @@ export function BookingDetailScreen() {
   }
 
   const puedeCancelar = reserva.estado === 'ACTIVA' || reserva.estado === 'CONFIRMADA';
+  // encuentro-creacion-completa: una reserva INFORMAL (ej. la que crea un encuentro con cancha) se
+  // paga pasándola a PROTEGIDA; desde ahí aplica el flujo de comprobante de siempre.
+  const puedeFormalizar =
+    reserva.modalidad === 'INFORMAL' && reserva.estado === 'ACTIVA' && reserva.titularId === usuarioId;
 
   function iniciarCancelacion() {
     // Date.now() en un event handler es válido (no es render) — se calcula acá, en el momento
@@ -99,11 +107,39 @@ export function BookingDetailScreen() {
         <AppButton
           variant="outline"
           testID="reserva-crear-encuentro"
-          onPress={() => navigation.navigate('Encuentros', { screen: 'MatchCreate', params: { reservaId: reserva.id } } as never)}
+          onPress={() =>
+            navigation.navigate('Encuentros', { screen: 'MatchCreate', params: { reservaId: reserva.id } } as never)
+          }
           style={styles.boton}
         >
           Crear encuentro con esta reserva
         </AppButton>
+      ) : null}
+
+      {puedeFormalizar ? (
+        <View style={styles.formalizar} testID="reserva-formalizar-seccion">
+          <HelperText type="info" visible>
+            Esta reserva es informal: otra reserva protegida puede desplazarla. Hacé el pago formal para asegurar la
+            cancha.
+          </HelperText>
+          {formalizar.isError ? (
+            <Text variant="bodyMedium" style={styles.mensajeError}>
+              {formalizar.error instanceof ApiError && formalizar.error.status === 409
+                ? 'Esta reserva ya no se puede formalizar.'
+                : 'No se pudo iniciar el pago. Revisá tu conexión e intentá de nuevo.'}
+            </Text>
+          ) : null}
+          <AppButton
+            variant="primary"
+            icon="cash-check"
+            testID="reserva-formalizar"
+            onPress={() => formalizar.mutate()}
+            loading={formalizar.isPending}
+            disabled={formalizar.isPending}
+          >
+            Hacer pago formal
+          </AppButton>
+        </View>
       ) : null}
 
       {puedePagar ? (
@@ -277,6 +313,9 @@ const styles = StyleSheet.create({
   },
   mensajeError: {
     marginBottom: spacing.sm,
+  },
+  formalizar: {
+    marginTop: spacing.md,
   },
   boton: {
     marginTop: spacing.md,

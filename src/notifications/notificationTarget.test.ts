@@ -9,6 +9,10 @@ describe('resolveNotificationTarget', () => {
     expect(resolveNotificationTarget('ENCUENTRO_CANCELADO', 'e1')).toEqual({ tab: 'Encuentros', screen: 'MatchDetail', params: { encuentroId: 'e1' } });
   });
 
+  it('ENCUENTRO_DISPONIBLE navega al detalle del encuentro (donde el jugador puede unirse)', () => {
+    expect(resolveNotificationTarget('ENCUENTRO_DISPONIBLE', 'e2')).toEqual({ tab: 'Encuentros', screen: 'MatchDetail', params: { encuentroId: 'e2' } });
+  });
+
   it('ENCUENTRO_CANCELADO sin referenciaId no navega', () => {
     expect(resolveNotificationTarget('ENCUENTRO_CANCELADO', null)).toBeNull();
   });

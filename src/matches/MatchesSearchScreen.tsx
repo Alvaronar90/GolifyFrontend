@@ -2,18 +2,21 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-import { SegmentedButtons } from 'react-native-paper';
 
+import { UbicacionSelect } from '../locations/components/UbicacionSelect';
+import { useUbicacionFiltro } from '../players/hooks/useUbicacionFiltro';
 import { CampoFecha } from '../shared/components/CampoFecha';
 import { AppButton } from '../shared/components/Button';
 import { EmptyState } from '../shared/components/EmptyState';
 import { ErrorState } from '../shared/components/ErrorState';
 import { LoadingState } from '../shared/components/LoadingState';
+import { AppSelect } from '../shared/components/Select';
 import { useSessionStore } from '../shared/session/sessionStore';
 import { spacing } from '../shared/theme/theme';
 import { useMySubscription } from '../subscriptions/hooks/useMySubscription';
 import { useMatchesSearch } from './hooks/useMatchesSearch';
-import type { Genero, Match, Nivel } from './api/types';
+import type { Genero, Match, Nivel, RangoEdad } from './api/types';
+import { OPCIONES_RANGO_EDAD } from './rangosEdad';
 import type { MatchesStackParamList } from './MatchesStack';
 
 function aFechaIso(fecha: Date): string {
@@ -22,6 +25,13 @@ function aFechaIso(fecha: Date): string {
 
 type NivelFiltro = Nivel | 'TODOS';
 type GeneroFiltro = Genero | 'TODOS';
+type CategoriaFiltro = RangoEdad | 'TODAS';
+
+const OPCIONES_CATEGORIA = [
+  { value: 'TODAS' as const, label: 'Todas' },
+  ...OPCIONES_RANGO_EDAD.filter((opcion) => opcion.value !== 'PERSONALIZADO'),
+  { value: 'PERSONALIZADO' as const, label: 'Personalizada (rango propio)' },
+];
 
 /** "Crear encuentro" se muestra con Premium activo o con rol `DUENO_CANCHA` (contrato de
  * `encuentros-configuracion-avanzada`, mismo patrón que `TournamentsSearchScreen`) — el 403 del
@@ -32,14 +42,22 @@ export function MatchesSearchScreen() {
   const [fecha, setFecha] = useState<Date | null>(null);
   const [nivel, setNivel] = useState<NivelFiltro>('TODOS');
   const [genero, setGenero] = useState<GeneroFiltro>('TODOS');
+  const [categoria, setCategoria] = useState<CategoriaFiltro>('TODAS');
+  const ubicacion = useUbicacionFiltro();
 
   const suscripcion = useMySubscription();
   const puedeCrear = rol === 'DUENO_CANCHA' || suscripcion.data?.tienePremium;
-  const busqueda = useMatchesSearch({
-    fecha: fecha ? aFechaIso(fecha) : undefined,
-    nivel: nivel === 'TODOS' ? undefined : nivel,
-    genero: genero === 'TODOS' ? undefined : genero,
-  });
+  const busqueda = useMatchesSearch(
+    {
+      fecha: fecha ? aFechaIso(fecha) : undefined,
+      nivel: nivel === 'TODOS' ? undefined : nivel,
+      genero: genero === 'TODOS' ? undefined : genero,
+      rangoEdad: categoria === 'TODAS' ? undefined : categoria,
+      departamentoId: ubicacion.ubicacion.departamentoId ?? undefined,
+      municipioId: ubicacion.ubicacion.municipioId ?? undefined,
+    },
+    { enabled: ubicacion.listo },
+  );
   const encuentros = busqueda.data?.pages.flatMap((pagina) => pagina.items) ?? [];
 
   return (
@@ -55,10 +73,23 @@ export function MatchesSearchScreen() {
         </AppButton>
       ) : null}
 
-      <SegmentedButtons
+      <UbicacionSelect value={ubicacion.ubicacion} onChange={ubicacion.setUbicacion} permitirTodos />
+
+      <AppSelect<CategoriaFiltro>
+        testID="encuentros-filtro-categoria"
+        label="Categoría"
+        value={categoria}
+        onValueChange={setCategoria}
+        options={OPCIONES_CATEGORIA}
+        style={styles.filtro}
+      />
+
+      <AppSelect<NivelFiltro>
+        testID="encuentros-filtro-nivel"
+        label="Nivel"
         value={nivel}
-        onValueChange={(valor) => setNivel(valor as NivelFiltro)}
-        buttons={[
+        onValueChange={setNivel}
+        options={[
           { value: 'TODOS', label: 'Todos' },
           { value: 'ENTRENAMIENTO', label: 'Entrenamiento' },
           { value: 'RECREATIVO', label: 'Recreativo' },
@@ -67,10 +98,12 @@ export function MatchesSearchScreen() {
         style={styles.filtro}
       />
 
-      <SegmentedButtons
+      <AppSelect<GeneroFiltro>
+        testID="encuentros-filtro-genero"
+        label="Género"
         value={genero}
-        onValueChange={(valor) => setGenero(valor as GeneroFiltro)}
-        buttons={[
+        onValueChange={setGenero}
+        options={[
           { value: 'TODOS', label: 'Todos' },
           { value: 'MASCULINO', label: 'Masculino' },
           { value: 'FEMENINO', label: 'Femenino' },
@@ -95,7 +128,7 @@ export function MatchesSearchScreen() {
         ) : null}
       </View>
 
-      {busqueda.isLoading ? (
+      {!ubicacion.listo || busqueda.isLoading ? (
         <LoadingState testID="encuentros-cargando" />
       ) : busqueda.isError ? (
         <ErrorState onRetry={() => busqueda.refetch()} />

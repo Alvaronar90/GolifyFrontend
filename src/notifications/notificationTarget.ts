@@ -16,6 +16,7 @@ export function resolveNotificationTarget(tipo: TipoNotificacion, referenciaId: 
     case 'INVITACION_RECHAZADA':
       return { tab: 'Perfil', screen: 'InvitationsInbox' };
     case 'ENCUENTRO_CANCELADO':
+    case 'ENCUENTRO_DISPONIBLE':
       return referenciaId ? { tab: 'Encuentros', screen: 'MatchDetail', params: { encuentroId: referenciaId } } : null;
     case 'TORNEO_CANCELADO':
       return referenciaId ? { tab: 'Torneos', screen: 'TournamentDetail', params: { tournamentId: referenciaId } } : null;

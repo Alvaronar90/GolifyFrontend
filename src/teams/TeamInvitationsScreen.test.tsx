@@ -1,11 +1,13 @@
 import { fireEvent, waitFor } from '@testing-library/react-native';
 
+import * as playersApi from '../players/api/playersApi';
 import { renderWithProviders } from '../shared/testUtils/renderWithProviders';
 import { ApiError } from '../shared/api/httpClient';
 import * as invitationsApi from '../invitations/api/invitationsApi';
 import { TeamInvitationsScreen } from './TeamInvitationsScreen';
 
 jest.mock('../invitations/api/invitationsApi');
+jest.mock('../players/api/playersApi');
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useRoute: () => ({ params: { teamId: 't1' } }),
@@ -16,6 +18,15 @@ const enviarInvitacionMock = invitationsApi.enviarInvitacion as jest.Mock;
 const cancelarInvitacionMock = invitationsApi.cancelarInvitacion as jest.Mock;
 
 const RECEPTOR_UUID = '11111111-2222-4333-8444-555555555555';
+
+const buscarJugadoresMock = playersApi.buscarJugadores as jest.Mock;
+
+/** El receptor se elige con el buscador por nombre (ya no se tipea su id). */
+async function elegirJugador(getByTestId: (id: string) => any) {
+  await fireEvent.changeText(getByTestId('equipo-invitaciones-receptor-id'), 'Luis');
+  await waitFor(() => expect(getByTestId(`equipo-invitaciones-receptor-id-resultado-${RECEPTOR_UUID}`)).toBeTruthy());
+  await fireEvent.press(getByTestId(`equipo-invitaciones-receptor-id-resultado-${RECEPTOR_UUID}`));
+}
 
 const INVITACION = {
   id: 'i1',
@@ -35,6 +46,7 @@ const INVITACION = {
 describe('TeamInvitationsScreen', () => {
   beforeEach(() => {
     jest.resetAllMocks();
+    buscarJugadoresMock.mockResolvedValue([{ usuarioId: RECEPTOR_UUID, nombre: 'Luis', fotoUrl: null }]);
     obtenerEnviadasMock.mockResolvedValue({ items: [] });
   });
 
@@ -44,7 +56,7 @@ describe('TeamInvitationsScreen', () => {
     const { getByTestId } = await renderWithProviders(<TeamInvitationsScreen />);
     await waitFor(() => expect(getByTestId('equipo-invitaciones-vacio')).toBeTruthy());
 
-    await fireEvent.changeText(getByTestId('equipo-invitaciones-receptor-id'), RECEPTOR_UUID);
+    await elegirJugador(getByTestId);
     await fireEvent.press(getByTestId('equipo-invitaciones-enviar'));
 
     await waitFor(() => {
@@ -60,7 +72,7 @@ describe('TeamInvitationsScreen', () => {
     const { getByTestId, getByText } = await renderWithProviders(<TeamInvitationsScreen />);
     await waitFor(() => expect(getByTestId('equipo-invitaciones-vacio')).toBeTruthy());
 
-    await fireEvent.changeText(getByTestId('equipo-invitaciones-receptor-id'), RECEPTOR_UUID);
+    await elegirJugador(getByTestId);
     await fireEvent.press(getByTestId('equipo-invitaciones-enviar'));
 
     await waitFor(() => {
@@ -76,7 +88,7 @@ describe('TeamInvitationsScreen', () => {
     const { getByTestId, getByText } = await renderWithProviders(<TeamInvitationsScreen />);
     await waitFor(() => expect(getByTestId('equipo-invitaciones-vacio')).toBeTruthy());
 
-    await fireEvent.changeText(getByTestId('equipo-invitaciones-receptor-id'), RECEPTOR_UUID);
+    await elegirJugador(getByTestId);
     await fireEvent.press(getByTestId('equipo-invitaciones-enviar'));
 
     await waitFor(() => {
@@ -90,7 +102,7 @@ describe('TeamInvitationsScreen', () => {
     const { getByTestId, getByText } = await renderWithProviders(<TeamInvitationsScreen />);
     await waitFor(() => expect(getByTestId('equipo-invitaciones-vacio')).toBeTruthy());
 
-    await fireEvent.changeText(getByTestId('equipo-invitaciones-receptor-id'), RECEPTOR_UUID);
+    await elegirJugador(getByTestId);
     await fireEvent.press(getByTestId('equipo-invitaciones-enviar'));
 
     await waitFor(() => {

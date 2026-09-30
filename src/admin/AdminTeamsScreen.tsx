@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-import { SegmentedButtons, Text } from 'react-native-paper';
+import { Text } from 'react-native-paper';
 
 import { AppButton } from '../shared/components/Button';
 import { AppCard } from '../shared/components/Card';
@@ -8,6 +8,7 @@ import { AppTextField } from '../shared/components/Input';
 import { EmptyState } from '../shared/components/EmptyState';
 import { ErrorState } from '../shared/components/ErrorState';
 import { LoadingState } from '../shared/components/LoadingState';
+import { AppSelect } from '../shared/components/Select';
 import { spacing } from '../shared/theme/theme';
 import { useAdminTeamsSearch } from './hooks/useAdminTeamsSearch';
 import type { AdminTeamItem, EstadoCuenta } from './api/types';
@@ -73,10 +74,12 @@ export function AdminTeamsScreen() {
         />
       </View>
 
-      <SegmentedButtons
+      <AppSelect<CapitanEstadoFiltro>
+        testID="admin-equipos-filtro-capitan"
+        label="Estado de la cuenta del capitán"
         value={capitanEstado}
-        onValueChange={(valor) => setCapitanEstado(valor as CapitanEstadoFiltro)}
-        buttons={[
+        onValueChange={setCapitanEstado}
+        options={[
           { value: 'TODAS', label: 'Todas' },
           { value: 'ACTIVA', label: 'Capitán activo' },
           { value: 'DESACTIVADA', label: 'Capitán desactivado' },

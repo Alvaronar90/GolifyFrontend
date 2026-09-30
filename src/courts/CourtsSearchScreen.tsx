@@ -1,6 +1,5 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
-import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
 
 import { AppButton } from '../shared/components/Button';
@@ -8,18 +7,19 @@ import { AppCard } from '../shared/components/Card';
 import { EmptyState } from '../shared/components/EmptyState';
 import { ErrorState } from '../shared/components/ErrorState';
 import { LoadingState } from '../shared/components/LoadingState';
-import { UbicacionSelect, type UbicacionValue } from '../locations/components/UbicacionSelect';
+import { UbicacionSelect } from '../locations/components/UbicacionSelect';
 import { useMunicipios } from '../locations/hooks/useMunicipios';
+import { useUbicacionFiltro } from '../players/hooks/useUbicacionFiltro';
 import { spacing } from '../shared/theme/theme';
 import { useCourtsSearch } from './hooks/useCourtsSearch';
 import type { Court } from './api/types';
 import type { CourtsStackParamList } from './CourtsStack';
 
 /** Búsqueda de canchas (jugador) — pantalla mostrada por CourtsHomeScreen cuando el rol no es
- * DUENO_CANCHA (D1 de design.md). */
+ * DUENO_CANCHA (D1 de design.md). La ubicación arranca preseleccionada con la del perfil. */
 export function CourtsSearchScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<CourtsStackParamList>>();
-  const [ubicacion, setUbicacion] = useState<UbicacionValue>({ departamentoId: null, municipioId: null });
+  const { ubicacion, setUbicacion, listo } = useUbicacionFiltro();
 
   const municipiosQuery = useMunicipios(ubicacion.departamentoId);
   const municipioNombre = municipiosQuery.data?.find((m) => m.id === ubicacion.municipioId)?.descripcion ?? '';
@@ -27,7 +27,7 @@ export function CourtsSearchScreen() {
   const busqueda = useCourtsSearch(ubicacion.municipioId);
   const canchas = busqueda.data?.pages.flatMap((pagina) => pagina.items) ?? [];
 
-  if (busqueda.isLoading) {
+  if (!listo || busqueda.isLoading) {
     return <LoadingState testID="canchas-cargando" />;
   }
 
@@ -40,7 +40,10 @@ export function CourtsSearchScreen() {
       <UbicacionSelect value={ubicacion} onChange={setUbicacion} />
 
       {ubicacion.municipioId == null ? (
-        <EmptyState testID="canchas-sin-municipio" message="Seleccioná un departamento y un municipio para buscar canchas." />
+        <EmptyState
+          testID="canchas-sin-municipio"
+          message="Seleccioná un departamento y un municipio para buscar canchas."
+        />
       ) : canchas.length === 0 ? (
         <EmptyState testID="canchas-vacio" message={`No hay canchas activas en ${municipioNombre} todavía.`} />
       ) : (

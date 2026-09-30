@@ -4,14 +4,19 @@ import { useSessionStore } from '../shared/session/sessionStore';
 import { renderWithProviders } from '../shared/testUtils/renderWithProviders';
 import { ApiError } from '../shared/api/httpClient';
 import * as attendanceApi from '../attendance/api/attendanceApi';
+import * as bookingsApi from '../bookings/api/bookingsApi';
+import * as invitationsApi from '../invitations/api/invitationsApi';
 import * as matchesApi from './api/matchesApi';
 import { MatchDetailScreen } from './MatchDetailScreen';
 
 jest.mock('./api/matchesApi');
 jest.mock('../attendance/api/attendanceApi');
+jest.mock('../invitations/api/invitationsApi');
+jest.mock('../bookings/api/bookingsApi');
+const mockNavigate = jest.fn();
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
-  useNavigation: () => ({ navigate: jest.fn() }),
+  useNavigation: () => ({ navigate: mockNavigate }),
   useRoute: () => ({ params: { encuentroId: 'e1' } }),
 }));
 
@@ -22,6 +27,41 @@ const cancelarEncuentroMock = matchesApi.cancelarEncuentro as jest.Mock;
 const obtenerAsistenciaEncuentroMock = attendanceApi.obtenerAsistenciaEncuentro as jest.Mock;
 const confirmarAsistenciaPropiaMock = attendanceApi.confirmarAsistenciaPropia as jest.Mock;
 const confirmarAsistenciaOrganizadorMock = attendanceApi.confirmarAsistenciaOrganizador as jest.Mock;
+const obtenerRecibidasMock = invitationsApi.obtenerRecibidas as jest.Mock;
+const aceptarInvitacionMock = invitationsApi.aceptarInvitacion as jest.Mock;
+const rechazarInvitacionMock = invitationsApi.rechazarInvitacion as jest.Mock;
+const obtenerReservaMock = bookingsApi.obtenerReserva as jest.Mock;
+
+function reserva(modalidad: 'INFORMAL' | 'PROTEGIDA') {
+  return {
+    id: 'r1',
+    canchaId: 'c1',
+    inicio: new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString(),
+    fin: new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(),
+    modalidad,
+    estado: 'ACTIVA',
+    ventanaPagoHasta: null,
+    tardia: null,
+    creadoEn: '2026-08-01T00:00:00Z',
+    titularId: 'u1',
+    titularNombre: 'Ana',
+    titularFotoUrl: null,
+  };
+}
+
+const INVITACION_PENDIENTE = {
+  id: 'i1',
+  tipoObjetivo: 'ENCUENTRO',
+  objetivoId: 'e1',
+  emisorId: 'u1',
+  emisorNombre: 'Ana',
+  emisorFotoUrl: null,
+  receptorId: 'u3',
+  receptorNombre: 'Tercero',
+  receptorFotoUrl: null,
+  estado: 'PENDIENTE',
+  creadoEn: '2026-08-01T00:00:00Z',
+};
 
 function encuentroDeSobra(overrides: Partial<Record<string, unknown>> = {}) {
   const enTresHoras = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString();
@@ -41,7 +81,9 @@ function encuentroDeSobra(overrides: Partial<Record<string, unknown>> = {}) {
     fin: new Date(Date.now() + 4 * 60 * 60 * 1000).toISOString(),
     estado: 'ABIERTO',
     creadoEn: '2026-08-01T00:00:00Z',
+    departamentoId: null,
     municipioId: null,
+    cancha: null,
     rangoEdad: null,
     edadMinima: null,
     edadMaxima: null,
@@ -60,6 +102,96 @@ describe('MatchDetailScreen', () => {
     jest.resetAllMocks();
     useSessionStore.setState({ sesion: SESION_TERCERO, hidratada: true });
     obtenerAsistenciaEncuentroMock.mockResolvedValue({ encuentroId: 'e1', registros: [] });
+    obtenerRecibidasMock.mockResolvedValue({ items: [] });
+  });
+
+  it('un invitado a un encuentro cerrado ve la invitación y puede aceptarla desde el detalle', async () => {
+    obtenerEncuentroMock.mockResolvedValue(encuentroDeSobra({ tipoInvitacion: 'CERRADA' }));
+    obtenerRecibidasMock.mockResolvedValue({ items: [INVITACION_PENDIENTE] });
+    aceptarInvitacionMock.mockResolvedValue({ ...INVITACION_PENDIENTE, estado: 'ACEPTADA' });
+
+    const { getByTestId, queryByTestId, getByText } = await renderWithProviders(<MatchDetailScreen />);
+
+    await waitFor(() => expect(getByTestId('encuentro-invitacion')).toBeTruthy());
+    expect(getByText('Invitación de Ana')).toBeTruthy();
+    expect(obtenerRecibidasMock).toHaveBeenCalledWith('ENCUENTRO', 'e1');
+    // Cerrado: sin invitación no hay "Unirse".
+    expect(queryByTestId('encuentro-unirse')).toBeNull();
+
+    await fireEvent.press(getByTestId('encuentro-invitacion-aceptar'));
+
+    await waitFor(() => expect(aceptarInvitacionMock).toHaveBeenCalledWith('i1', undefined));
+  });
+
+  it('el invitado puede rechazar la invitación desde el detalle', async () => {
+    obtenerEncuentroMock.mockResolvedValue(encuentroDeSobra({ tipoInvitacion: 'CERRADA' }));
+    obtenerRecibidasMock.mockResolvedValue({ items: [INVITACION_PENDIENTE] });
+    rechazarInvitacionMock.mockResolvedValue({ ...INVITACION_PENDIENTE, estado: 'RECHAZADA' });
+
+    const { getByTestId } = await renderWithProviders(<MatchDetailScreen />);
+    await waitFor(() => expect(getByTestId('encuentro-invitacion-rechazar')).toBeTruthy());
+
+    await fireEvent.press(getByTestId('encuentro-invitacion-rechazar'));
+
+    await waitFor(() => expect(rechazarInvitacionMock).toHaveBeenCalledWith('i1'));
+  });
+
+  it('una invitación ya respondida no se ofrece', async () => {
+    obtenerEncuentroMock.mockResolvedValue(encuentroDeSobra({ tipoInvitacion: 'CERRADA' }));
+    obtenerRecibidasMock.mockResolvedValue({ items: [{ ...INVITACION_PENDIENTE, estado: 'RECHAZADA' }] });
+
+    const { queryByTestId, getByTestId } = await renderWithProviders(<MatchDetailScreen />);
+
+    await waitFor(() => expect(getByTestId('encuentro-estado')).toBeTruthy());
+    await waitFor(() => expect(obtenerRecibidasMock).toHaveBeenCalled());
+    expect(queryByTestId('encuentro-invitacion')).toBeNull();
+  });
+
+  it('con la reserva informal el organizador ve la alerta de desplazamiento y puede ir a pagarla', async () => {
+    useSessionStore.setState({ sesion: SESION_ORGANIZADOR, hidratada: true });
+    obtenerReservaMock.mockResolvedValue(reserva('INFORMAL'));
+    obtenerEncuentroMock.mockResolvedValue(
+      encuentroDeSobra({ reservaId: 'r1', canchaId: 'c1', cancha: { id: 'c1', nombre: 'Cancha Central', direccion: 'Calle 1' } }),
+    );
+
+    const { getByTestId, queryByTestId } = await renderWithProviders(<MatchDetailScreen />);
+
+    await waitFor(() => expect(getByTestId('encuentro-aviso-reserva-informal')).toBeTruthy());
+    expect(queryByTestId('encuentro-ver-reserva')).toBeNull();
+
+    await fireEvent.press(getByTestId('encuentro-aviso-reserva-informal-pagar'));
+
+    expect(mockNavigate).toHaveBeenCalledWith('Canchas', { screen: 'BookingDetail', params: { reservaId: 'r1' } });
+  });
+
+  it('un participante no organizador no ve la alerta de la reserva', async () => {
+    obtenerEncuentroMock.mockResolvedValue(encuentroDeSobra({ reservaId: 'r1', canchaId: 'c1' }));
+
+    const { getByTestId, queryByTestId } = await renderWithProviders(<MatchDetailScreen />);
+
+    await waitFor(() => expect(getByTestId('encuentro-estado')).toBeTruthy());
+    expect(queryByTestId('encuentro-aviso-reserva-informal')).toBeNull();
+    expect(obtenerReservaMock).not.toHaveBeenCalled();
+  });
+
+  it('muestra la cancha y el organizador puede ir a la reserva para pagarla', async () => {
+    useSessionStore.setState({ sesion: SESION_ORGANIZADOR, hidratada: true });
+    obtenerReservaMock.mockResolvedValue(reserva('PROTEGIDA'));
+    obtenerEncuentroMock.mockResolvedValue(
+      encuentroDeSobra({ reservaId: 'r1', canchaId: 'c1', cancha: { id: 'c1', nombre: 'Cancha Central', direccion: 'Calle 1' } }),
+    );
+
+    const { getByTestId, getByText } = await renderWithProviders(<MatchDetailScreen />);
+
+    await waitFor(() => expect(getByTestId('encuentro-cancha')).toBeTruthy());
+    expect(getByText('Cancha Central')).toBeTruthy();
+    expect(obtenerRecibidasMock).not.toHaveBeenCalled();
+    await waitFor(() => expect(obtenerReservaMock).toHaveBeenCalledWith('r1'));
+    await waitFor(() => expect(getByTestId('encuentro-ver-reserva')).toBeTruthy());
+
+    await fireEvent.press(getByTestId('encuentro-ver-reserva'));
+
+    expect(mockNavigate).toHaveBeenCalledWith('Canchas', { screen: 'BookingDetail', params: { reservaId: 'r1' } });
   });
 
   it('un jugador que no participa puede unirse con cupo disponible', async () => {
@@ -156,7 +288,7 @@ describe('MatchDetailScreen', () => {
 
     await waitFor(() => {
       expect(getByText('Género: Femenino')).toBeTruthy();
-      expect(getByText('Rango de edad: Personalizado (18-30 años)')).toBeTruthy();
+      expect(getByText('Rango de edad: Personalizada (18 a 30 años)')).toBeTruthy();
       expect(getByText(/Invitación: Abierta/)).toBeTruthy();
     });
   });

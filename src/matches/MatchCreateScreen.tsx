@@ -1,115 +1,204 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { SegmentedButtons, Text } from 'react-native-paper';
+import { HelperText, RadioButton, Text } from 'react-native-paper';
 
-import { CampoFecha } from '../shared/components/CampoFecha';
+import { AvisoReservaInformal } from '../bookings/components/AvisoReservaInformal';
+import { enviarInvitacion } from '../invitations/api/invitationsApi';
+import { UbicacionSelect } from '../locations/components/UbicacionSelect';
+import type { JugadorResumen } from '../players/api/playersApi';
+import { BuscadorJugadores } from '../players/components/BuscadorJugadores';
+import { useUbicacionFormulario } from '../players/hooks/useUbicacionFormulario';
 import { ApiError } from '../shared/api/httpClient';
 import { AppButton } from '../shared/components/Button';
+import { CampoFecha } from '../shared/components/CampoFecha';
 import { AppTextField } from '../shared/components/Input';
+import { LoadingState } from '../shared/components/LoadingState';
+import { AppSelect, type OpcionSelect } from '../shared/components/Select';
 import { spacing } from '../shared/theme/theme';
+import { useAvailableCourts } from './hooks/useAvailableCourts';
 import { useCreateMatch } from './hooks/useCreateMatch';
 import type { Genero, Nivel, RangoEdad, TipoInvitacion } from './api/types';
 import type { MatchesStackParamList } from './MatchesStack';
+import { OPCIONES_RANGO_EDAD } from './rangosEdad';
 
-type RangoEdadFormulario = RangoEdad | 'SIN_RESTRICCION';
+const OPCIONES_NIVEL: OpcionSelect<Nivel>[] = [
+  { value: 'ENTRENAMIENTO', label: 'Entrenamiento' },
+  { value: 'RECREATIVO', label: 'Recreativo' },
+  { value: 'COMPETITIVO', label: 'Competitivo' },
+];
+
+const OPCIONES_GENERO: OpcionSelect<Genero>[] = [
+  { value: 'MASCULINO', label: 'Masculino' },
+  { value: 'FEMENINO', label: 'Femenino' },
+  { value: 'MIXTO', label: 'Mixto' },
+];
+
+const OPCIONES_TIPO_INVITACION: OpcionSelect<TipoInvitacion>[] = [
+  { value: 'ABIERTA', label: 'Abierta' },
+  { value: 'CERRADA', label: 'Cerrada' },
+];
+
+const AYUDA_TIPO_INVITACION: Record<TipoInvitacion, string> = {
+  ABIERTA:
+    'Se avisa a los jugadores de la ubicación, edad y género del encuentro, que pueden unirse desde el detalle hasta llenar el cupo.',
+  CERRADA: 'Solo participan los jugadores que invites. Pueden aceptar o rechazar desde el detalle del encuentro.',
+};
 
 interface FormValues {
   titulo: string;
   descripcion: string;
   nivel: Nivel;
   cupoMaximo: string;
-  rangoEdad: RangoEdadFormulario;
+  rangoEdad: RangoEdad;
   edadMinima: string;
   edadMaxima: string;
   genero: Genero;
   tipoInvitacion: TipoInvitacion;
 }
 
-/** D1 de design.md: la presencia de `reservaId` decide el modo — con reserva hereda cancha y
- * horario (no se piden), sin reserva se piden fecha/hora futuras. */
+/**
+ * Creación de encuentro (encuentro-creacion-completa). Sin \`reservaId\`: ubicación (preseleccionada
+ * con el perfil), fecha, horario y una cancha disponible de esa ubicación en esa franja — el backend
+ * la reserva en modalidad informal a nombre del organizador. Con \`reservaId\` (desde una reserva
+ * propia) hereda cancha, horario y ubicación, y esos campos no se piden. Un encuentro cerrado envía
+ * las invitaciones a los jugadores elegidos apenas se crea.
+ */
 export function MatchCreateScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<MatchesStackParamList, 'MatchCreate'>>();
   const { params } = useRoute<RouteProp<MatchesStackParamList, 'MatchCreate'>>();
   const reservaId = params.reservaId;
 
-  const [fecha, setFecha] = useState(new Date());
+  const [fecha, setFecha] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return d;
+  });
   const [horaInicio, setHoraInicio] = useState(() => {
     const d = new Date();
-    d.setHours(d.getHours() + 1, 0, 0, 0);
+    d.setHours(18, 0, 0, 0);
     return d;
   });
   const [horaFin, setHoraFin] = useState(() => {
     const d = new Date();
-    d.setHours(d.getHours() + 2, 0, 0, 0);
+    d.setHours(19, 0, 0, 0);
     return d;
   });
+  const [canchaId, setCanchaId] = useState<string | null>(null);
+  const [invitados, setInvitados] = useState<JugadorResumen[]>([]);
+  const [errorFormulario, setErrorFormulario] = useState<string | null>(null);
+  const [enviandoInvitaciones, setEnviandoInvitaciones] = useState(false);
+
+  const ubicacion = useUbicacionFormulario(undefined, false);
+  const inicio = combinarFechaYHora(fecha, horaInicio);
+  const fin = combinarFechaYHora(fecha, horaFin);
+  const canchas = useAvailableCourts(reservaId ? null : ubicacion.ubicacion.municipioId, inicio, fin);
+  // La cancha elegida solo cuenta si sigue disponible para la ubicación/franja actual.
+  const canchaElegida = (canchas.data ?? []).find((cancha) => cancha.id === canchaId) ?? null;
+
   const crear = useCreateMatch();
 
   const {
     control,
     handleSubmit,
-    watch,
+
     formState: { errors },
   } = useForm<FormValues>({
     defaultValues: {
       titulo: '',
       descripcion: '',
       nivel: 'ENTRENAMIENTO',
-      cupoMaximo: '4',
-      rangoEdad: 'SIN_RESTRICCION',
+      cupoMaximo: '10',
+      rangoEdad: 'LIBRE',
       edadMinima: '',
       edadMaxima: '',
       genero: 'MIXTO',
       tipoInvitacion: 'ABIERTA',
     },
   });
-  const rangoEdadElegido = watch('rangoEdad');
+  const rangoEdadElegido = useWatch({ control, name: 'rangoEdad' });
+  const tipoInvitacionElegido = useWatch({ control, name: 'tipoInvitacion' });
 
   const onSubmit = handleSubmit(async (valores) => {
+    setErrorFormulario(null);
     const cupo = Number(valores.cupoMaximo);
     if (!Number.isInteger(cupo) || cupo < 2) {
       return;
     }
-    const rangoEdad = valores.rangoEdad === 'SIN_RESTRICCION' ? undefined : valores.rangoEdad;
-    const camposAvanzados = {
-      rangoEdad,
-      edadMinima: rangoEdad === 'PERSONALIZADO' ? Number(valores.edadMinima) : undefined,
-      edadMaxima: rangoEdad === 'PERSONALIZADO' ? Number(valores.edadMaxima) : undefined,
+    if (!reservaId) {
+      if (ubicacion.ubicacion.departamentoId == null || ubicacion.ubicacion.municipioId == null) {
+        setErrorFormulario('Elegí el departamento y el municipio del encuentro.');
+        return;
+      }
+      if (fin.getTime() <= inicio.getTime()) {
+        setErrorFormulario('La hora de fin debe ser posterior a la de inicio.');
+        return;
+      }
+      if (!canchaElegida) {
+        setErrorFormulario('Elegí una cancha disponible.');
+        return;
+      }
+    }
+
+    const personalizado = valores.rangoEdad === 'PERSONALIZADO';
+    const comunes = {
+      titulo: valores.titulo,
+      descripcion: valores.descripcion || undefined,
+      nivel: valores.nivel,
+      cupoMaximo: cupo,
+      rangoEdad: valores.rangoEdad,
+      edadMinima: personalizado ? Number(valores.edadMinima) : undefined,
+      edadMaxima: personalizado ? Number(valores.edadMaxima) : undefined,
       genero: valores.genero,
       tipoInvitacion: valores.tipoInvitacion,
     };
     const datos = reservaId
-      ? { titulo: valores.titulo, descripcion: valores.descripcion || undefined, nivel: valores.nivel, cupoMaximo: cupo, reservaId, ...camposAvanzados }
+      ? { ...comunes, reservaId }
       : {
-          titulo: valores.titulo,
-          descripcion: valores.descripcion || undefined,
-          nivel: valores.nivel,
-          cupoMaximo: cupo,
-          inicio: combinarFechaYHora(fecha, horaInicio).toISOString(),
-          fin: combinarFechaYHora(fecha, horaFin).toISOString(),
-          ...camposAvanzados,
+          ...comunes,
+          canchaId: canchaElegida!.id,
+          inicio: inicio.toISOString(),
+          fin: fin.toISOString(),
+          departamentoId: ubicacion.ubicacion.departamentoId!,
+          municipioId: ubicacion.ubicacion.municipioId!,
         };
+
+    let encuentroId: string;
     try {
-      const encuentro = await crear.mutateAsync(datos);
-      navigation.replace('MatchDetail', { encuentroId: encuentro.id });
+      encuentroId = (await crear.mutateAsync(datos)).id;
     } catch {
       // El error ya queda reflejado en crear.error, mostrado más abajo.
+      return;
     }
+
+    if (valores.tipoInvitacion === 'CERRADA' && invitados.length > 0) {
+      setEnviandoInvitaciones(true);
+      // Cada invitación es independiente: una que falle (ej. cuenta inactiva) no frena a las demás;
+      // el organizador ve el estado de cada una en "Convocar jugadores".
+      await Promise.allSettled(
+        invitados.map((jugador) =>
+          enviarInvitacion({ tipoObjetivo: 'ENCUENTRO', objetivoId: encuentroId, receptorId: jugador.usuarioId }),
+        ),
+      );
+      setEnviandoInvitaciones(false);
+    }
+    navigation.replace('MyMatches');
   });
 
-  const cupoInvalido = (valor: string) => {
+  const cupoValido = (valor: string) => {
     const numero = Number(valor);
     return Number.isInteger(numero) && numero >= 2;
   };
+
+  const guardando = crear.isPending || enviandoInvitaciones;
 
   return (
     <ScrollView contentContainerStyle={styles.container}>
       {reservaId ? (
         <Text variant="bodyMedium" style={styles.campo} testID="encuentro-hereda-reserva">
-          Este encuentro va a heredar la cancha y el horario de tu reserva.
+          Este encuentro va a heredar la cancha, el horario y la ubicación de tu reserva.
         </Text>
       ) : null}
 
@@ -147,24 +236,20 @@ export function MatchCreateScreen() {
         control={control}
         name="nivel"
         render={({ field }) => (
-          <View style={styles.campo}>
-            <SegmentedButtons
-              value={field.value}
-              onValueChange={(valor) => field.onChange(valor as Nivel)}
-              buttons={[
-                { value: 'ENTRENAMIENTO', label: 'Entrenamiento' },
-                { value: 'RECREATIVO', label: 'Recreativo' },
-                { value: 'COMPETITIVO', label: 'Competitivo' },
-              ]}
-            />
-          </View>
+          <AppSelect
+            testID="encuentro-nivel"
+            label="Nivel"
+            value={field.value}
+            onValueChange={field.onChange}
+            options={OPCIONES_NIVEL}
+          />
         )}
       />
 
       <Controller
         control={control}
         name="cupoMaximo"
-        rules={{ required: true, validate: cupoInvalido }}
+        rules={{ required: true, validate: cupoValido }}
         render={({ field }) => (
           <AppTextField
             testID="encuentro-cupo"
@@ -178,39 +263,37 @@ export function MatchCreateScreen() {
         )}
       />
 
-      <Text variant="titleMedium" style={styles.campo}>
-        Rango de edad
-      </Text>
+      {!reservaId ? (
+        <>
+          <Text variant="titleMedium" style={styles.seccion}>
+            Ubicación
+          </Text>
+          <UbicacionSelect
+            value={ubicacion.ubicacion}
+            onChange={(valor) => {
+              ubicacion.setUbicacion(valor);
+              setCanchaId(null);
+            }}
+          />
+        </>
+      ) : null}
+
       <Controller
         control={control}
         name="rangoEdad"
         render={({ field }) => (
-          <View style={styles.campo}>
-            <SegmentedButtons
-              value={field.value}
-              onValueChange={(valor) => field.onChange(valor as RangoEdadFormulario)}
-              buttons={[
-                { value: 'SIN_RESTRICCION', label: 'Sin restricción' },
-                { value: 'INFANTIL', label: 'Infantil' },
-                { value: 'JUVENIL', label: 'Juvenil' },
-              ]}
-            />
-            <SegmentedButtons
-              value={field.value}
-              onValueChange={(valor) => field.onChange(valor as RangoEdadFormulario)}
-              buttons={[
-                { value: 'LIBRE', label: 'Libre' },
-                { value: 'SENIOR', label: 'Senior' },
-                { value: 'PERSONALIZADO', label: 'Personalizado' },
-              ]}
-              style={styles.filaHoras}
-            />
-          </View>
+          <AppSelect
+            testID="encuentro-rango-edad"
+            label="Rango de edad"
+            value={field.value}
+            onValueChange={field.onChange}
+            options={OPCIONES_RANGO_EDAD}
+          />
         )}
       />
 
       {rangoEdadElegido === 'PERSONALIZADO' ? (
-        <View style={styles.filaHoras}>
+        <View style={styles.fila}>
           <Controller
             control={control}
             name="edadMinima"
@@ -221,18 +304,21 @@ export function MatchCreateScreen() {
                 }
                 const min = Number(valor);
                 const max = Number(formValues.edadMaxima);
-                return (Number.isInteger(min) && min >= 0 && (!Number.isInteger(max) || min < max)) || 'Edad mínima inválida';
+                return (
+                  (valor !== '' && Number.isInteger(min) && min >= 0 && (!Number.isInteger(max) || min < max)) ||
+                  'Edad mínima inválida'
+                );
               },
             }}
             render={({ field }) => (
               <AppTextField
                 testID="encuentro-edad-minima"
-                label="Edad mínima"
+                label="Desde (años)"
                 value={field.value}
                 onChangeText={field.onChange}
                 keyboardType="number-pad"
                 error={!!errors.edadMinima}
-                style={styles.campoIntegrantes}
+                style={styles.campoFila}
               />
             )}
           />
@@ -246,73 +332,77 @@ export function MatchCreateScreen() {
                 }
                 const max = Number(valor);
                 const min = Number(formValues.edadMinima);
-                return (Number.isInteger(max) && max >= 0 && (!Number.isInteger(min) || min < max)) || 'Edad máxima inválida';
+                return (
+                  (valor !== '' && Number.isInteger(max) && max >= 0 && (!Number.isInteger(min) || min < max)) ||
+                  'Edad máxima inválida'
+                );
               },
             }}
             render={({ field }) => (
               <AppTextField
                 testID="encuentro-edad-maxima"
-                label="Edad máxima"
+                label="Hasta (años)"
                 value={field.value}
                 onChangeText={field.onChange}
                 keyboardType="number-pad"
                 error={!!errors.edadMaxima}
-                style={styles.campoIntegrantes}
+                style={styles.campoFila}
               />
             )}
           />
         </View>
       ) : null}
-      {(errors.edadMinima || errors.edadMaxima) ? (
-        <Text variant="bodySmall" style={styles.mensajeError} testID="encuentro-edad-error">
-          La edad mínima y máxima son obligatorias, y la mínima debe ser menor que la máxima.
-        </Text>
+      {errors.edadMinima || errors.edadMaxima ? (
+        <HelperText type="error" visible testID="encuentro-edad-error">
+          Indicá las edades desde y hasta; la primera debe ser menor que la segunda.
+        </HelperText>
       ) : null}
 
-      <Text variant="titleMedium" style={styles.campo}>
-        Género
-      </Text>
       <Controller
         control={control}
         name="genero"
         render={({ field }) => (
-          <View style={styles.campo}>
-            <SegmentedButtons
-              value={field.value}
-              onValueChange={(valor) => field.onChange(valor as Genero)}
-              buttons={[
-                { value: 'MASCULINO', label: 'Masculino' },
-                { value: 'FEMENINO', label: 'Femenino' },
-                { value: 'MIXTO', label: 'Mixto' },
-              ]}
-            />
-          </View>
+          <AppSelect
+            testID="encuentro-genero"
+            label="Género"
+            value={field.value}
+            onValueChange={field.onChange}
+            options={OPCIONES_GENERO}
+          />
         )}
       />
 
-      <Text variant="titleMedium" style={styles.campo}>
-        Tipo de invitación
-      </Text>
       <Controller
         control={control}
         name="tipoInvitacion"
         render={({ field }) => (
-          <View style={styles.campo}>
-            <SegmentedButtons
-              value={field.value}
-              onValueChange={(valor) => field.onChange(valor as TipoInvitacion)}
-              buttons={[
-                { value: 'ABIERTA', label: 'Abierta' },
-                { value: 'CERRADA', label: 'Cerrada' },
-              ]}
-            />
-          </View>
+          <AppSelect
+            testID="encuentro-tipo-invitacion"
+            label="Tipo de invitación"
+            value={field.value}
+            onValueChange={field.onChange}
+            options={OPCIONES_TIPO_INVITACION}
+          />
         )}
       />
+      <HelperText type="info" visible style={styles.ayuda}>
+        {AYUDA_TIPO_INVITACION[tipoInvitacionElegido]}
+      </HelperText>
+
+      {tipoInvitacionElegido === 'CERRADA' ? (
+        <View style={styles.campo} testID="encuentro-invitados">
+          <Text variant="titleMedium" style={styles.seccion}>
+            Jugadores a invitar
+          </Text>
+          <BuscadorJugadores testID="encuentro-invitados-buscar" seleccionados={invitados} onCambiar={setInvitados} />
+        </View>
+      ) : null}
 
       {!reservaId ? (
         <>
-          <Text variant="titleMedium">Fecha y horario</Text>
+          <Text variant="titleMedium" style={styles.seccion}>
+            Fecha y horario
+          </Text>
           <CampoFecha
             testID="encuentro-fecha"
             modo="date"
@@ -322,7 +412,7 @@ export function MatchCreateScreen() {
             minimumDate={new Date()}
             style={styles.campo}
           />
-          <View style={styles.filaHoras}>
+          <View style={styles.fila}>
             <CampoFecha
               testID="encuentro-hora-inicio"
               modo="time"
@@ -331,13 +421,46 @@ export function MatchCreateScreen() {
               etiquetaVacia="Desde"
               prefijo="Desde"
             />
-            <CampoFecha testID="encuentro-hora-fin" modo="time" valor={horaFin} onCambiar={setHoraFin} etiquetaVacia="Hasta" prefijo="Hasta" />
+            <CampoFecha
+              testID="encuentro-hora-fin"
+              modo="time"
+              valor={horaFin}
+              onCambiar={setHoraFin}
+              etiquetaVacia="Hasta"
+              prefijo="Hasta"
+            />
           </View>
+
+          <Text variant="titleMedium" style={styles.seccion}>
+            Cancha
+          </Text>
+          <SeleccionCancha
+            municipioElegido={ubicacion.ubicacion.municipioId != null}
+            franjaValida={fin.getTime() > inicio.getTime()}
+            cargando={canchas.isLoading}
+            error={canchas.isError}
+            onReintentar={() => canchas.refetch()}
+            canchas={canchas.data ?? []}
+            canchaId={canchaElegida?.id ?? null}
+            onElegir={setCanchaId}
+          />
+          {canchaElegida ? (
+            <AvisoReservaInformal
+              testID="encuentro-aviso-reserva-informal"
+              mensaje="La cancha quedará reservada de forma informal a tu nombre: otra persona puede desplazarla con una reserva protegida hasta que hagas el pago formal desde el detalle del encuentro."
+            />
+          ) : null}
         </>
       ) : null}
 
+      {errorFormulario ? (
+        <HelperText type="error" visible testID="encuentro-error-formulario">
+          {errorFormulario}
+        </HelperText>
+      ) : null}
+
       {crear.isError ? (
-        <Text variant="bodyMedium" style={styles.mensajeError}>
+        <Text variant="bodyMedium" style={styles.mensajeError} testID="encuentro-error">
           {mensajeError(crear.error)}
         </Text>
       ) : null}
@@ -346,13 +469,86 @@ export function MatchCreateScreen() {
         variant="primary"
         testID="encuentro-guardar"
         onPress={onSubmit}
-        loading={crear.isPending}
-        disabled={crear.isPending}
+        loading={guardando}
+        disabled={guardando}
         style={styles.boton}
       >
         Crear encuentro
       </AppButton>
     </ScrollView>
+  );
+}
+
+interface SeleccionCanchaProps {
+  municipioElegido: boolean;
+  franjaValida: boolean;
+  cargando: boolean;
+  error: boolean;
+  onReintentar: () => void;
+  canchas: { id: string; nombre: string; direccion: string }[];
+  canchaId: string | null;
+  onElegir: (id: string) => void;
+}
+
+/** Lista de canchas reservables en la ubicación y franja elegidas (\`GET /courts/available\`). */
+function SeleccionCancha({
+  municipioElegido,
+  franjaValida,
+  cargando,
+  error,
+  onReintentar,
+  canchas,
+  canchaId,
+  onElegir,
+}: SeleccionCanchaProps) {
+  if (!municipioElegido) {
+    return (
+      <HelperText type="info" visible>
+        Elegí la ubicación para ver las canchas disponibles.
+      </HelperText>
+    );
+  }
+  if (!franjaValida) {
+    return (
+      <HelperText type="info" visible>
+        La hora de fin debe ser posterior a la de inicio.
+      </HelperText>
+    );
+  }
+  if (cargando) {
+    return <LoadingState testID="encuentro-canchas-cargando" />;
+  }
+  if (error) {
+    return (
+      <View testID="encuentro-canchas-error">
+        <HelperText type="error" visible>
+          No se pudieron cargar las canchas disponibles.
+        </HelperText>
+        <AppButton variant="ghost" onPress={onReintentar}>
+          Reintentar
+        </AppButton>
+      </View>
+    );
+  }
+  if (canchas.length === 0) {
+    return (
+      <HelperText type="info" visible testID="encuentro-canchas-vacio">
+        No hay canchas disponibles en esa ubicación para esa fecha y horario. Probá con otro horario.
+      </HelperText>
+    );
+  }
+  return (
+    <RadioButton.Group value={canchaId ?? ''} onValueChange={onElegir}>
+      {canchas.map((cancha) => (
+        <RadioButton.Item
+          key={cancha.id}
+          testID={`encuentro-cancha-${cancha.id}`}
+          value={cancha.id}
+          label={`${cancha.nombre}\n${cancha.direccion}`}
+          labelStyle={styles.etiquetaCancha}
+        />
+      ))}
+    </RadioButton.Group>
   );
 }
 
@@ -364,10 +560,10 @@ function combinarFechaYHora(fecha: Date, hora: Date): Date {
 
 function mensajeError(error: unknown): string {
   if (error instanceof ApiError && error.status === 409) {
-    return 'Esa reserva ya tiene un encuentro, o ya no está vigente.';
+    return 'La cancha ya no está disponible en ese horario, o la reserva ya tiene un encuentro. Elegí otra opción.';
   }
   if (error instanceof ApiError && error.status === 403) {
-    return 'Esa reserva no te pertenece.';
+    return 'No tenés permiso para crear este encuentro.';
   }
   if (error instanceof ApiError && error.status === 400) {
     return 'Revisá los datos ingresados.';
@@ -383,13 +579,24 @@ const styles = StyleSheet.create({
   campo: {
     marginBottom: spacing.sm,
   },
-  filaHoras: {
+  seccion: {
+    marginTop: spacing.sm,
+    marginBottom: spacing.xs,
+  },
+  ayuda: {
+    marginTop: -spacing.sm,
+    marginBottom: spacing.sm,
+  },
+  fila: {
     flexDirection: 'row',
     gap: spacing.sm,
     marginBottom: spacing.sm,
   },
-  campoIntegrantes: {
+  campoFila: {
     flex: 1,
+  },
+  etiquetaCancha: {
+    flexShrink: 1,
   },
   mensajeError: {
     marginBottom: spacing.sm,

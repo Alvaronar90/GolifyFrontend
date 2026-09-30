@@ -63,9 +63,10 @@ describe('AdminTournamentsScreen', () => {
   it('filtrar por estado llama a la búsqueda con ese filtro', async () => {
     buscarTorneosAdminMock.mockResolvedValue({ items: [TORNEO_2], nextCursor: null });
 
-    const { getByText } = await renderWithProviders(<AdminTournamentsScreen />);
+    const { getByTestId, getByText } = await renderWithProviders(<AdminTournamentsScreen />);
     await waitFor(() => expect(buscarTorneosAdminMock).toHaveBeenCalled());
 
+    await fireEvent.press(getByTestId('admin-torneos-filtro-estado'));
     await fireEvent.press(getByText('Cancelado'));
 
     await waitFor(() => {

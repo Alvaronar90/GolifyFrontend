@@ -10,6 +10,8 @@ export function useCreateMatch() {
     mutationFn: (datos: CreateMatchRequest) => crearEncuentro(datos),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['matches', 'mine'] });
+      queryClient.invalidateQueries({ queryKey: ['matches', 'canchas-disponibles'] });
+      queryClient.invalidateQueries({ queryKey: ['bookings', 'mine'] });
     },
   });
 }

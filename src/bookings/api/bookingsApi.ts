@@ -30,6 +30,11 @@ export function obtenerMisReservas({ cursor, limit }: ObtenerMisReservasParams =
   return apiFetch<BookingsPage>(`/bookings/mine${query ? `?${query}` : ''}`);
 }
 
+/** Pago formal de una reserva INFORMAL: pasa a PROTEGIDA con ventana de pago (habilita el comprobante). */
+export function formalizarReserva(id: string): Promise<Booking> {
+  return apiFetch<Booking>(`/bookings/${id}/formalize`, { method: 'POST' });
+}
+
 export function obtenerReserva(id: string): Promise<Booking> {
   return apiFetch<Booking>(`/bookings/${id}`);
 }

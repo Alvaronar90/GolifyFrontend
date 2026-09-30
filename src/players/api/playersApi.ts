@@ -12,6 +12,19 @@ export function actualizarMiPerfil(datos: UpdatePlayerRequest): Promise<PlayerPr
   });
 }
 
+export interface JugadorResumen {
+  usuarioId: string;
+  nombre: string | null;
+  fotoUrl: string | null;
+}
+
+/** `GET /players/search`: mínimo 2 caracteres, excluye al propio usuario, hasta 10 resultados. */
+export async function buscarJugadores(nombre: string): Promise<JugadorResumen[]> {
+  const params = new URLSearchParams({ nombre });
+  const respuesta = await apiFetch<{ items: JugadorResumen[] }>(`/players/search?${params.toString()}`);
+  return respuesta.items;
+}
+
 export function obtenerPerfil(usuarioId: string): Promise<PlayerProfile> {
   return apiFetch<PlayerProfile>(`/players/${usuarioId}`);
 }

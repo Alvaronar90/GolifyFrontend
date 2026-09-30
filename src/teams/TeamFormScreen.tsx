@@ -1,11 +1,12 @@
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { ScrollView, StyleSheet, View } from 'react-native';
-import { SegmentedButtons, Text } from 'react-native-paper';
+import { HelperText, SegmentedButtons, Text } from 'react-native-paper';
 
-import { CIUDADES_DISPONIBLES } from '../shared/catalog';
+import { UbicacionSelect } from '../locations/components/UbicacionSelect';
+import { useUbicacionFormulario } from '../players/hooks/useUbicacionFormulario';
 import { ApiError } from '../shared/api/httpClient';
 import { AppButton } from '../shared/components/Button';
 import { AppTextField } from '../shared/components/Input';
@@ -27,12 +28,12 @@ const CATEGORIAS: { value: CategoriaEquipo; label: string }[] = [
 interface FormValues {
   nombre: string;
   descripcion: string;
-  ciudad: string;
   categoria: CategoriaEquipo;
 }
 
 /** Formulario compartido crear/editar (D2 de design.md, mismo patrón que CourtFormScreen):
- * `teamId` ausente = crear, presente = editar — mismo catálogo de ciudad/departamento que courts. */
+ * `teamId` ausente = crear, presente = editar. Ubicación con `UbicacionSelect` (mismo catálogo que
+ * courts/perfil), preseleccionada con la del perfil al crear; se envía como texto `ciudad`/`departamento`. */
 export function TeamFormScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<TeamsStackParamList, 'TeamForm'>>();
   const { params } = useRoute<RouteProp<TeamsStackParamList, 'TeamForm'>>();
@@ -42,6 +43,8 @@ export function TeamFormScreen() {
   const crear = useCreateTeam();
   const editar = useUpdateTeam(teamId ?? '');
   const equipoYaCargado = useRef(false);
+  const ubicacion = useUbicacionFormulario(equipoExistente.data?.equipo?.equipo, !!teamId);
+  const [ubicacionFaltante, setUbicacionFaltante] = useState(false);
 
   const {
     control,
@@ -49,7 +52,7 @@ export function TeamFormScreen() {
     reset,
     formState: { errors },
   } = useForm<FormValues>({
-    defaultValues: { nombre: '', descripcion: '', ciudad: CIUDADES_DISPONIBLES[0].ciudad, categoria: 'RECREATIVO' },
+    defaultValues: { nombre: '', descripcion: '', categoria: 'RECREATIVO' },
   });
 
   useEffect(() => {
@@ -58,7 +61,6 @@ export function TeamFormScreen() {
       reset({
         nombre: equipo.equipo.nombre,
         descripcion: equipo.equipo.descripcion ?? '',
-        ciudad: equipo.equipo.ciudad,
         categoria: equipo.equipo.categoria,
       });
       equipoYaCargado.current = true;
@@ -76,13 +78,16 @@ export function TeamFormScreen() {
   const mutacion = teamId ? editar : crear;
 
   const onSubmit = handleSubmit(async (valores) => {
-    const opcion = CIUDADES_DISPONIBLES.find((c) => c.ciudad === valores.ciudad) ?? CIUDADES_DISPONIBLES[0];
+    if (!ubicacion.texto) {
+      setUbicacionFaltante(true);
+      return;
+    }
     try {
       const equipo = await mutacion.mutateAsync({
         nombre: valores.nombre,
         descripcion: valores.descripcion || undefined,
-        ciudad: opcion.ciudad,
-        departamento: opcion.departamento,
+        ciudad: ubicacion.texto.ciudad,
+        departamento: ubicacion.texto.departamento,
         categoria: valores.categoria,
       });
       if (teamId) {
@@ -131,15 +136,17 @@ export function TeamFormScreen() {
         )}
       />
 
-      <Controller
-        control={control}
-        name="ciudad"
-        render={({ field }) => (
-          <View style={styles.campo}>
-            <SegmentedButtons value={field.value} onValueChange={field.onChange} buttons={CIUDADES_DISPONIBLES.map((opcion) => ({ value: opcion.ciudad, label: opcion.ciudad }))} />
-          </View>
-        )}
+      <Text variant="titleSmall">Ubicación</Text>
+      <UbicacionSelect
+        value={ubicacion.ubicacion}
+        onChange={(valor) => {
+          ubicacion.setUbicacion(valor);
+          setUbicacionFaltante(false);
+        }}
       />
+      <HelperText type="error" visible={ubicacionFaltante} testID="equipo-form-ubicacion-error">
+        Elegí el departamento y el municipio.
+      </HelperText>
 
       <Text variant="titleSmall" style={styles.etiquetaCategoria}>
         Categoría

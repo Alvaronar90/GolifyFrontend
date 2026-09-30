@@ -124,16 +124,32 @@ export function rechazarSolicitudActivacion(id: string): Promise<void> {
 interface ListarCanchasPorEstadoParams {
   estado: EstadoCancha;
   nombre?: string;
+  departamentoId?: number;
+  municipioId?: number;
   cursor?: string;
   limit?: number;
 }
 
-/** Listado administrativo por estado (rol ADMIN), con nombre como filtro opcional — contrato de
- * `admin-canchas-por-estado` ya archivado en el backend. */
-export function listarCanchasPorEstado({ estado, nombre, cursor, limit }: ListarCanchasPorEstadoParams): Promise<CourtsPage> {
+/** Listado administrativo por estado (rol ADMIN), con nombre y ubicación (departamento/municipio)
+ * como filtros opcionales — contratos de `admin-canchas-por-estado` y
+ * `admin-canchas-filtro-ubicacion` del backend. */
+export function listarCanchasPorEstado({
+  estado,
+  nombre,
+  departamentoId,
+  municipioId,
+  cursor,
+  limit,
+}: ListarCanchasPorEstadoParams): Promise<CourtsPage> {
   const params = new URLSearchParams({ estado });
   if (nombre) {
     params.set('nombre', nombre);
+  }
+  if (departamentoId != null) {
+    params.set('departamentoId', String(departamentoId));
+  }
+  if (municipioId != null) {
+    params.set('municipioId', String(municipioId));
   }
   if (cursor) {
     params.set('cursor', cursor);

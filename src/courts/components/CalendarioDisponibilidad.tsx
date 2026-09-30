@@ -1,16 +1,33 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, useColorScheme, View } from 'react-native';
-import { SegmentedButtons, Text } from 'react-native-paper';
+import { Text } from 'react-native-paper';
 
 import { darkColors, lightColors } from '../../shared/theme/colors';
 import { ErrorState } from '../../shared/components/ErrorState';
 import { LoadingState } from '../../shared/components/LoadingState';
+import { AppSelect } from '../../shared/components/Select';
 import { spacing } from '../../shared/theme/theme';
 import { useAvailabilityCalendar } from '../hooks/useAvailabilityCalendar';
 import type { DiaDisponibilidad } from '../api/types';
 import { DiaDisponibilidadModal } from './DiaDisponibilidadModal';
 
-const MESES_ABREVIADOS = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
+const MESES = [
+  'Enero',
+  'Febrero',
+  'Marzo',
+  'Abril',
+  'Mayo',
+  'Junio',
+  'Julio',
+  'Agosto',
+  'Septiembre',
+  'Octubre',
+  'Noviembre',
+  'Diciembre',
+];
+
+/** Mismo orden lunes-primero que `celdasDelMes`. */
+const DIAS_SEMANA_ABREVIADOS = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
 
 interface Celda {
   dia: number;
@@ -52,47 +69,61 @@ export function CalendarioDisponibilidad({ canchaId }: CalendarioDisponibilidadP
         Calendario
       </Text>
 
-      <SegmentedButtons
-        value={String(anio)}
-        onValueChange={(valor) => setAnio(Number(valor))}
-        buttons={[anioActual, anioActual + 1, anioActual + 2].map((a) => ({ value: String(a), label: String(a) }))}
-        style={styles.filtro}
-      />
-      <SegmentedButtons
-        value={String(mes)}
-        onValueChange={(valor) => setMes(Number(valor))}
-        buttons={MESES_ABREVIADOS.map((etiqueta, indice) => ({ value: String(indice + 1), label: etiqueta }))}
-        style={styles.filtro}
-        density="small"
-      />
+      <View style={styles.filaFiltros}>
+        <AppSelect
+          testID="disponibilidad-filtro-mes"
+          label="Mes"
+          value={String(mes)}
+          onValueChange={(valor) => setMes(Number(valor))}
+          options={MESES.map((etiqueta, indice) => ({ value: String(indice + 1), label: etiqueta }))}
+          style={styles.filtro}
+        />
+        <AppSelect
+          testID="disponibilidad-filtro-anio"
+          label="Año"
+          value={String(anio)}
+          onValueChange={(valor) => setAnio(Number(valor))}
+          options={[anioActual, anioActual + 1, anioActual + 2].map((a) => ({ value: String(a), label: String(a) }))}
+          style={styles.filtro}
+        />
+      </View>
 
       {calendario.isLoading ? (
         <LoadingState testID="disponibilidad-calendario-cargando" />
       ) : calendario.isError ? (
         <ErrorState onRetry={() => calendario.refetch()} />
       ) : (
-        <View style={styles.grilla}>
-          {celdasDelMes(anio, mes).map((celda, indice) =>
-            celda ? (
-              <Pressable
-                key={celda.fecha}
-                testID={`disponibilidad-dia-${celda.fecha}`}
-                onPress={() => setFechaSeleccionada(celda.fecha)}
-                style={[
-                  styles.celda,
-                  {
-                    backgroundColor:
-                      porFecha.get(celda.fecha)?.estadoDia === 'NO_DISPONIBLE' ? colores.warning : colores.success,
-                  },
-                ]}
-              >
-                <Text variant="bodySmall">{celda.dia}</Text>
-              </Pressable>
-            ) : (
-              <View key={`vacio-${indice}`} style={styles.celda} />
-            ),
-          )}
-        </View>
+        <>
+          <View style={styles.encabezado} testID="disponibilidad-calendario-encabezado">
+            {DIAS_SEMANA_ABREVIADOS.map((dia) => (
+              <View key={dia} style={styles.celdaEncabezado}>
+                <Text variant="labelSmall">{dia}</Text>
+              </View>
+            ))}
+          </View>
+          <View style={styles.grilla}>
+            {celdasDelMes(anio, mes).map((celda, indice) =>
+              celda ? (
+                <Pressable
+                  key={celda.fecha}
+                  testID={`disponibilidad-dia-${celda.fecha}`}
+                  onPress={() => setFechaSeleccionada(celda.fecha)}
+                  style={[
+                    styles.celda,
+                    {
+                      backgroundColor:
+                        porFecha.get(celda.fecha)?.estadoDia === 'DISPONIBLE' ? colores.success : colores.warning,
+                    },
+                  ]}
+                >
+                  <Text variant="bodySmall">{celda.dia}</Text>
+                </Pressable>
+              ) : (
+                <View key={`vacio-${indice}`} style={styles.celda} />
+              ),
+            )}
+          </View>
+        </>
       )}
 
       <DiaDisponibilidadModal
@@ -108,8 +139,20 @@ const styles = StyleSheet.create({
   titulo: {
     marginBottom: spacing.sm,
   },
+  filaFiltros: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
   filtro: {
-    marginBottom: spacing.sm,
+    flex: 1,
+  },
+  encabezado: {
+    flexDirection: 'row',
+  },
+  celdaEncabezado: {
+    width: `${100 / 7}%`,
+    alignItems: 'center',
+    marginBottom: spacing.xs,
   },
   grilla: {
     flexDirection: 'row',

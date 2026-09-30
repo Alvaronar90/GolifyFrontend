@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-import { SegmentedButtons } from 'react-native-paper';
 
 import { AppButton } from '../shared/components/Button';
 import { AppCard } from '../shared/components/Card';
@@ -8,6 +7,7 @@ import { AppTextField } from '../shared/components/Input';
 import { EmptyState } from '../shared/components/EmptyState';
 import { ErrorState } from '../shared/components/ErrorState';
 import { LoadingState } from '../shared/components/LoadingState';
+import { AppSelect } from '../shared/components/Select';
 import { spacing } from '../shared/theme/theme';
 import { useAdminTournamentsSearch } from './hooks/useAdminTournamentsSearch';
 import type { AdminTournamentItem } from './api/types';
@@ -59,10 +59,12 @@ export function AdminTournamentsScreen() {
         style={styles.campo}
       />
 
-      <SegmentedButtons
+      <AppSelect<EstadoFiltro>
+        testID="admin-torneos-filtro-estado"
+        label="Estado"
         value={estado}
-        onValueChange={(valor) => setEstado(valor as EstadoFiltro)}
-        buttons={[
+        onValueChange={setEstado}
+        options={[
           { value: 'TODOS', label: 'Todos' },
           { value: 'ABIERTO', label: 'Abierto' },
           { value: 'EN_CURSO', label: 'En curso' },

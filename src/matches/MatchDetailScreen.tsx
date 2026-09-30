@@ -1,12 +1,18 @@
 import { NavigationProp, ParamListBase, RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-import { Avatar, Text } from 'react-native-paper';
+import { Avatar, List, Text } from 'react-native-paper';
 
 import { useConfirmOrganizerAttendance } from '../attendance/hooks/useConfirmOrganizerAttendance';
 import { useConfirmOwnAttendance } from '../attendance/hooks/useConfirmOwnAttendance';
 import { useMatchAttendance } from '../attendance/hooks/useMatchAttendance';
 import type { AttendanceRecord } from '../attendance/api/types';
+import { AvisoReservaInformal } from '../bookings/components/AvisoReservaInformal';
+import { useBooking } from '../bookings/hooks/useBooking';
+import { useAcceptInvitation } from '../invitations/hooks/useAcceptInvitation';
+import { useReceivedInvitation } from '../invitations/hooks/useReceivedInvitation';
+import { useRejectInvitation } from '../invitations/hooks/useRejectInvitation';
+import { AppCard } from '../shared/components/Card';
 import { ApiError } from '../shared/api/httpClient';
 import { AppButton } from '../shared/components/Button';
 import { EmptyState } from '../shared/components/EmptyState';
@@ -31,10 +37,16 @@ const ETIQUETA_ESTADO: Record<string, string> = {
 };
 
 const ETIQUETA_RANGO_EDAD: Record<string, string> = {
-  INFANTIL: 'Infantil',
-  JUVENIL: 'Juvenil',
-  LIBRE: 'Libre',
-  SENIOR: 'Senior',
+  INFANTIL: 'Infantil (0 a 13 años)',
+  JUVENIL: 'Juvenil (14 a 18 años)',
+  LIBRE: 'Libre (cualquier edad)',
+  SENIOR: 'Senior (50 años en adelante)',
+};
+
+const ETIQUETA_NIVEL: Record<string, string> = {
+  ENTRENAMIENTO: 'Entrenamiento',
+  RECREATIVO: 'Recreativo',
+  COMPETITIVO: 'Competitivo',
 };
 
 const ETIQUETA_GENERO: Record<string, string> = {
@@ -48,12 +60,16 @@ const ETIQUETA_TIPO_INVITACION: Record<string, string> = {
   CERRADA: 'Cerrada',
 };
 
-function etiquetaRangoEdad(encuentro: { rangoEdad: string | null; edadMinima: number | null; edadMaxima: number | null }): string | null {
+function etiquetaRangoEdad(encuentro: {
+  rangoEdad: string | null;
+  edadMinima: number | null;
+  edadMaxima: number | null;
+}): string | null {
   if (!encuentro.rangoEdad) {
     return null;
   }
   if (encuentro.rangoEdad === 'PERSONALIZADO') {
-    return `Personalizado (${encuentro.edadMinima}-${encuentro.edadMaxima} años)`;
+    return `Personalizada (${encuentro.edadMinima} a ${encuentro.edadMaxima} años)`;
   }
   return ETIQUETA_RANGO_EDAD[encuentro.rangoEdad] ?? encuentro.rangoEdad;
 }
@@ -75,9 +91,23 @@ export function MatchDetailScreen() {
   const unirse = useJoinMatch(params.encuentroId);
   const salir = useLeaveMatch(params.encuentroId);
   const cancelar = useCancelMatch(params.encuentroId);
-  const asistenciaQuery = useMatchAttendance(params.encuentroId, encuentroQuery.data?.encuentro?.estado === 'REALIZADO');
+  const asistenciaQuery = useMatchAttendance(
+    params.encuentroId,
+    encuentroQuery.data?.encuentro?.estado === 'REALIZADO',
+  );
   const confirmarPropia = useConfirmOwnAttendance(params.encuentroId);
   const confirmarOrganizador = useConfirmOrganizerAttendance(params.encuentroId);
+  const encuentroCargado = encuentroQuery.data?.encuentro ?? null;
+  const invitacionPendiente = useReceivedInvitation(
+    'ENCUENTRO',
+    params.encuentroId,
+    !!encuentroCargado && encuentroCargado.organizadorId !== usuarioId,
+  );
+  const esOrganizadorCargado = !!encuentroCargado && encuentroCargado.organizadorId === usuarioId;
+  // Solo el organizador (titular) puede ver su reserva; sin reserva el hook no consulta.
+  const reservaVinculada = useBooking(esOrganizadorCargado ? (encuentroCargado?.reservaId ?? '') : '');
+  const aceptarInvitacion = useAcceptInvitation();
+  const rechazarInvitacion = useRejectInvitation();
 
   const [confirmandoCancelacion, setConfirmandoCancelacion] = useState(false);
   const [cancelarReservaTambien, setCancelarReservaTambien] = useState(false);
@@ -106,12 +136,22 @@ export function MatchDetailScreen() {
   const puedeSalir = abierto && yaParticipa && !esOrganizador;
   const puedeCancelar = abierto && esOrganizador;
   const puedeConvocar = abierto && esOrganizador && encuentroQuery.data.esFuturo;
+  const invitacion = abierto && !yaParticipa ? (invitacionPendiente.data ?? null) : null;
+  const reservaActual = reservaVinculada.data?.reserva;
+  const reservaInformal = reservaActual?.modalidad === 'INFORMAL' && reservaActual.estado === 'ACTIVA';
+
+  function irAReserva() {
+    navigation.navigate('Canchas', { screen: 'BookingDetail', params: { reservaId: encuentro!.reservaId } } as never);
+  }
 
   const registrosAsistencia = asistenciaQuery.data?.registros ?? [];
   const miRegistro = registrosAsistencia.find((registro) => registro.usuarioId === usuarioId);
 
   function nombreParticipante(participanteUsuarioId: string): string {
-    return encuentro!.participantes.find((p) => p.usuarioId === participanteUsuarioId)?.nombre ?? 'Jugador sin perfil completado';
+    return (
+      encuentro!.participantes.find((p) => p.usuarioId === participanteUsuarioId)?.nombre ??
+      'Jugador sin perfil completado'
+    );
   }
 
   function alternarChecklist(participanteUsuarioId: string, asistio: boolean) {
@@ -119,7 +159,10 @@ export function MatchDetailScreen() {
   }
 
   function guardarChecklist() {
-    const registros = Object.entries(seleccionChecklist).map(([usuarioIdSeleccionado, asistio]) => ({ usuarioId: usuarioIdSeleccionado, asistio }));
+    const registros = Object.entries(seleccionChecklist).map(([usuarioIdSeleccionado, asistio]) => ({
+      usuarioId: usuarioIdSeleccionado,
+      asistio,
+    }));
     if (registros.length === 0) {
       return;
     }
@@ -170,7 +213,7 @@ export function MatchDetailScreen() {
       <Text variant="bodyMedium">
         {new Date(encuentro.inicio).toLocaleString()} — {new Date(encuentro.fin).toLocaleTimeString()}
       </Text>
-      <Text variant="bodyMedium">Nivel: {encuentro.nivel}</Text>
+      <Text variant="bodyMedium">Nivel: {ETIQUETA_NIVEL[encuentro.nivel] ?? encuentro.nivel}</Text>
       <Text variant="bodyMedium" testID="encuentro-estado">
         Estado: {ETIQUETA_ESTADO[encuentro.estado] ?? encuentro.estado}
       </Text>
@@ -178,15 +221,79 @@ export function MatchDetailScreen() {
         Cupos: {encuentro.cuposRestantes}/{encuentro.cupoMaximo}
       </Text>
       <Text variant="bodyMedium">Género: {ETIQUETA_GENERO[encuentro.genero] ?? encuentro.genero}</Text>
-      {etiquetaRangoEdad(encuentro) ? <Text variant="bodyMedium">Rango de edad: {etiquetaRangoEdad(encuentro)}</Text> : null}
+      {etiquetaRangoEdad(encuentro) ? (
+        <Text variant="bodyMedium">Rango de edad: {etiquetaRangoEdad(encuentro)}</Text>
+      ) : null}
       <Text variant="bodyMedium" testID="encuentro-tipo-invitacion">
         Invitación: {ETIQUETA_TIPO_INVITACION[encuentro.tipoInvitacion] ?? encuentro.tipoInvitacion}
       </Text>
 
+      {encuentro.cancha ? (
+        <List.Item
+          testID="encuentro-cancha"
+          title={encuentro.cancha.nombre}
+          description={encuentro.cancha.direccion}
+          left={(props) => <List.Icon {...props} icon="soccer-field" />}
+          style={styles.cancha}
+        />
+      ) : null}
+
+      {invitacion ? (
+        <AppCard testID="encuentro-invitacion" style={styles.invitacion}>
+          <AppCard.Title
+            title="Te invitaron a este encuentro"
+            subtitle={invitacion.emisorNombre ? `Invitación de ${invitacion.emisorNombre}` : undefined}
+            left={(props) => <Avatar.Icon {...props} icon="email-outline" />}
+          />
+          {aceptarInvitacion.isError || rechazarInvitacion.isError ? (
+            <AppCard.Content>
+              <Text variant="bodyMedium" style={styles.mensajeError}>
+                {mensajeErrorAccion(aceptarInvitacion.error ?? rechazarInvitacion.error)}
+              </Text>
+            </AppCard.Content>
+          ) : null}
+          <AppCard.Actions>
+            <AppButton
+              variant="ghost"
+              testID="encuentro-invitacion-rechazar"
+              onPress={() => rechazarInvitacion.mutate(invitacion.id)}
+              loading={rechazarInvitacion.isPending}
+              disabled={rechazarInvitacion.isPending || aceptarInvitacion.isPending}
+            >
+              Rechazar
+            </AppButton>
+            <AppButton
+              variant="primary"
+              testID="encuentro-invitacion-aceptar"
+              onPress={() => aceptarInvitacion.mutate({ id: invitacion.id })}
+              loading={aceptarInvitacion.isPending}
+              disabled={aceptarInvitacion.isPending || rechazarInvitacion.isPending}
+            >
+              Aceptar
+            </AppButton>
+          </AppCard.Actions>
+        </AppCard>
+      ) : null}
+
+      {esOrganizador && encuentro.reservaId && abierto ? (
+        reservaInformal ? (
+          <AvisoReservaInformal testID="encuentro-aviso-reserva-informal" onPagarFormalmente={irAReserva} />
+        ) : (
+          <AppButton
+            variant="outline"
+            icon="cash"
+            testID="encuentro-ver-reserva"
+            onPress={irAReserva}
+            style={styles.boton}
+          >
+            Ver reserva y pago
+          </AppButton>
+        )
+      ) : null}
+
       {encuentro.estado === 'SUSPENDIDO' ? (
         <Text variant="bodyMedium" style={styles.aviso} testID="encuentro-suspendido">
-          El organizador perdió su condición Premium. Este encuentro se reactivará automáticamente
-          si la recupera.
+          El organizador perdió su condición Premium. Este encuentro se reactivará automáticamente si la recupera.
         </Text>
       ) : null}
 
@@ -250,7 +357,10 @@ export function MatchDetailScreen() {
               ) : null
             ) : null}
 
-            {!esOrganizador && miRegistro && miRegistro.confirmadoJugador === null && miRegistro.estadoFinal === 'PENDIENTE' ? (
+            {!esOrganizador &&
+            miRegistro &&
+            miRegistro.confirmadoJugador === null &&
+            miRegistro.estadoFinal === 'PENDIENTE' ? (
               <View style={styles.filaBotones}>
                 <AppButton
                   variant="primary"
@@ -289,10 +399,16 @@ export function MatchDetailScreen() {
                   const seleccionActual = seleccionChecklist[registro.usuarioId];
                   const tuvoConflicto = conflictosChecklist.includes(registro.usuarioId);
                   return (
-                    <View key={registro.usuarioId} style={styles.filaChecklist} testID={`asistencia-checklist-${registro.usuarioId}`}>
+                    <View
+                      key={registro.usuarioId}
+                      style={styles.filaChecklist}
+                      testID={`asistencia-checklist-${registro.usuarioId}`}
+                    >
                       <Text variant="bodyMedium">{nombreParticipante(registro.usuarioId)}</Text>
                       {inmutable ? (
-                        <Text variant="bodySmall">{ETIQUETA_ESTADO_ASISTENCIA[registro.estadoFinal] ?? registro.estadoFinal}</Text>
+                        <Text variant="bodySmall">
+                          {ETIQUETA_ESTADO_ASISTENCIA[registro.estadoFinal] ?? registro.estadoFinal}
+                        </Text>
                       ) : (
                         <View style={styles.filaBotones}>
                           <AppButton
@@ -312,7 +428,11 @@ export function MatchDetailScreen() {
                         </View>
                       )}
                       {tuvoConflicto ? (
-                        <Text variant="bodySmall" testID={`asistencia-checklist-${registro.usuarioId}-conflicto`} style={styles.mensajeError}>
+                        <Text
+                          variant="bodySmall"
+                          testID={`asistencia-checklist-${registro.usuarioId}-conflicto`}
+                          style={styles.mensajeError}
+                        >
                           No se pudo confirmar.
                         </Text>
                       ) : null}
@@ -379,7 +499,11 @@ export function MatchDetailScreen() {
             <Text variant="bodyMedium">¿Confirmás que querés cancelar este encuentro?</Text>
             {encuentro.reservaId ? (
               <>
-                <AppButton variant="ghost" testID="encuentro-cancelar-reserva-tambien" onPress={alternarCancelarReserva}>
+                <AppButton
+                  variant="ghost"
+                  testID="encuentro-cancelar-reserva-tambien"
+                  onPress={alternarCancelarReserva}
+                >
                   {cancelarReservaTambien ? 'Cancelar también la reserva: Sí' : 'Cancelar también la reserva: No'}
                 </AppButton>
                 {cancelarReservaTambien && seríaTardia ? (
@@ -443,6 +567,12 @@ const styles = StyleSheet.create({
     flex: 1,
     padding: spacing.lg,
     gap: spacing.xs,
+  },
+  cancha: {
+    paddingHorizontal: 0,
+  },
+  invitacion: {
+    marginVertical: spacing.sm,
   },
   organizador: {
     flexDirection: 'row',

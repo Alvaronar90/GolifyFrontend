@@ -1,5 +1,7 @@
 import { fireEvent, waitFor } from '@testing-library/react-native';
 
+import * as locationsApi from '../locations/api/locationsApi';
+import * as playersApi from '../players/api/playersApi';
 import { useSessionStore } from '../shared/session/sessionStore';
 import { renderWithProviders } from '../shared/testUtils/renderWithProviders';
 import * as subscriptionsApi from '../subscriptions/api/subscriptionsApi';
@@ -8,6 +10,8 @@ import { MatchesSearchScreen } from './MatchesSearchScreen';
 
 jest.mock('./api/matchesApi');
 jest.mock('../subscriptions/api/subscriptionsApi');
+jest.mock('../locations/api/locationsApi');
+jest.mock('../players/api/playersApi');
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ navigate: jest.fn() }),
@@ -15,6 +19,23 @@ jest.mock('@react-navigation/native', () => ({
 
 const buscarEncuentrosMock = matchesApi.buscarEncuentros as jest.Mock;
 const obtenerMiSuscripcionMock = subscriptionsApi.obtenerMiSuscripcion as jest.Mock;
+const obtenerMiPerfilMock = playersApi.obtenerMiPerfil as jest.Mock;
+const obtenerDepartamentosMock = locationsApi.obtenerDepartamentos as jest.Mock;
+const obtenerMunicipiosMock = locationsApi.obtenerMunicipios as jest.Mock;
+
+const PERFIL_SIN_UBICACION = {
+  usuarioId: 'u1',
+  nombre: 'Ana',
+  generoBase: null,
+  juegaMixto: false,
+  departamentoId: null,
+  departamentoNombre: null,
+  municipioId: null,
+  municipioNombre: null,
+  nivelPreferido: null,
+  fotoUrl: null,
+  edad: 30,
+};
 
 const ENCUENTRO_1 = {
   id: 'e1',
@@ -43,6 +64,36 @@ describe('MatchesSearchScreen', () => {
     jest.resetAllMocks();
     useSessionStore.setState({ sesion: SESION, hidratada: true });
     obtenerMiSuscripcionMock.mockResolvedValue({ usuarioId: 'u1', tienePremium: true, activadaEn: '2026-08-01T00:00:00Z' });
+    obtenerMiPerfilMock.mockResolvedValue(PERFIL_SIN_UBICACION);
+    obtenerDepartamentosMock.mockResolvedValue([{ id: 81, codigo: '52', descripcion: 'Nariño' }]);
+    obtenerMunicipiosMock.mockResolvedValue([{ id: 2874, codigo: '52001', descripcion: 'Pasto' }]);
+  });
+
+  it('preselecciona la ubicación del perfil y busca con ella desde la primera consulta', async () => {
+    obtenerMiPerfilMock.mockResolvedValue({ ...PERFIL_SIN_UBICACION, departamentoId: 81, departamentoNombre: 'Nariño', municipioId: 2874, municipioNombre: 'Pasto' });
+    buscarEncuentrosMock.mockResolvedValue({ items: [], nextCursor: null });
+
+    const { getByTestId } = await renderWithProviders(<MatchesSearchScreen />);
+
+    await waitFor(() => expect(buscarEncuentrosMock).toHaveBeenCalled());
+    expect(buscarEncuentrosMock).toHaveBeenCalledTimes(1);
+    expect(buscarEncuentrosMock).toHaveBeenCalledWith(expect.objectContaining({ departamentoId: 81, municipioId: 2874 }));
+    await waitFor(() => expect(getByTestId('ubicacion-municipio').props.value).toBe('Pasto'));
+  });
+
+  it('filtrar por categoría de edad llama a la búsqueda con ese rango', async () => {
+    buscarEncuentrosMock.mockResolvedValue({ items: [ENCUENTRO_1], nextCursor: null });
+
+    const { getByTestId, getByText } = await renderWithProviders(<MatchesSearchScreen />);
+    await waitFor(() => expect(buscarEncuentrosMock).toHaveBeenCalled());
+
+    await fireEvent.press(getByTestId('encuentros-filtro-categoria'));
+    await waitFor(() => expect(getByText('Juvenil (14 a 18 años)')).toBeTruthy());
+    await fireEvent.press(getByTestId('encuentros-filtro-categoria-opcion-JUVENIL'));
+
+    await waitFor(() => {
+      expect(buscarEncuentrosMock).toHaveBeenLastCalledWith(expect.objectContaining({ rangoEdad: 'JUVENIL' }));
+    });
   });
 
   it('muestra los resultados con los filtros elegidos', async () => {
@@ -51,6 +102,7 @@ describe('MatchesSearchScreen', () => {
     const { getByTestId, getByText } = await renderWithProviders(<MatchesSearchScreen />);
     await waitFor(() => expect(getByTestId('encuentro-item-e1')).toBeTruthy());
 
+    await fireEvent.press(getByTestId('encuentros-filtro-nivel'));
     await fireEvent.press(getByText('Competitivo'));
 
     await waitFor(() => {
@@ -64,6 +116,7 @@ describe('MatchesSearchScreen', () => {
     const { getByTestId, getByText } = await renderWithProviders(<MatchesSearchScreen />);
     await waitFor(() => expect(getByTestId('encuentro-item-e1')).toBeTruthy());
 
+    await fireEvent.press(getByTestId('encuentros-filtro-genero'));
     await fireEvent.press(getByText('Femenino'));
 
     await waitFor(() => {

@@ -1,7 +1,7 @@
 import { NavigationProp, ParamListBase, useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-import { Avatar, SegmentedButtons, Text } from 'react-native-paper';
+import { Avatar, Text } from 'react-native-paper';
 
 import { useMyTeams } from '../teams/hooks/useMyTeams';
 import { ApiError } from '../shared/api/httpClient';
@@ -10,6 +10,7 @@ import { AppCard } from '../shared/components/Card';
 import { EmptyState } from '../shared/components/EmptyState';
 import { ErrorState } from '../shared/components/ErrorState';
 import { LoadingState } from '../shared/components/LoadingState';
+import { AppSelect } from '../shared/components/Select';
 import { spacing } from '../shared/theme/theme';
 import { useAcceptInvitation } from './hooks/useAcceptInvitation';
 import { useInvitationsInbox } from './hooks/useInvitationsInbox';
@@ -80,10 +81,12 @@ export function InvitationsInboxScreen() {
 
   return (
     <View style={styles.container}>
-      <SegmentedButtons
+      <AppSelect<FiltroEstado>
+        testID="invitaciones-filtro-estado"
+        label="Estado"
         value={filtro}
-        onValueChange={(valor) => setFiltro(valor as FiltroEstado)}
-        buttons={[
+        onValueChange={setFiltro}
+        options={[
           { value: 'TODOS', label: 'Todas' },
           { value: 'PENDIENTE', label: 'Pendientes' },
           { value: 'ACEPTADA', label: 'Aceptadas' },

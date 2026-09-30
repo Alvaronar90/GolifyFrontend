@@ -3,6 +3,8 @@ import { Controller, useForm } from 'react-hook-form';
 import { FlatList, StyleSheet, View } from 'react-native';
 import { Text } from 'react-native-paper';
 
+import type { JugadorResumen } from '../players/api/playersApi';
+import { BuscadorJugadores } from '../players/components/BuscadorJugadores';
 import { AppButton } from '../shared/components/Button';
 import { AppTextField } from '../shared/components/Input';
 import { ApiError } from '../shared/api/httpClient';
@@ -41,10 +43,6 @@ function mensajeErrorEquipo(error: unknown): string {
   return 'No se pudo enviar la invitación al equipo. Revisá tu conexión e intentá de nuevo.';
 }
 
-interface FormValues {
-  receptorId: string;
-}
-
 interface FormValuesEquipo {
   equipoId: string;
 }
@@ -71,8 +69,8 @@ interface SentInvitationsPanelProps {
 }
 
 /** Panel del organizador/capitán (D1 de design.md de add-tournaments-core): extraído de las
- * pantallas ya casi idénticas de matches y teams al aparecer un tercer caso (tournaments) — sin
- * búsqueda de jugadores por nombre, el backend no la expone, se ingresa el usuarioId directamente. */
+ * pantallas ya casi idénticas de matches y teams al aparecer un tercer caso (tournaments). Los
+ * jugadores se eligen con el buscador por nombre (encuentro-creacion-completa), ya no por id. */
 export function SentInvitationsPanel({
   tipoObjetivo,
   objetivoId,
@@ -87,13 +85,8 @@ export function SentInvitationsPanel({
   const enviarAEquipo = useSendTeamInvitation(objetivoId);
   const cancelar = useCancelInvitation(tipoObjetivo, objetivoId);
   const [resultadoLote, setResultadoLote] = useState<TeamInvitationBatchResponse | null>(null);
-
-  const {
-    control,
-    handleSubmit,
-    reset,
-    formState: { errors },
-  } = useForm<FormValues>({ defaultValues: { receptorId: '' } });
+  const [seleccionados, setSeleccionados] = useState<JugadorResumen[]>([]);
+  const [errorEnvio, setErrorEnvio] = useState<unknown>(null);
 
   const {
     control: controlEquipo,
@@ -102,14 +95,23 @@ export function SentInvitationsPanel({
     formState: { errors: erroresEquipo },
   } = useForm<FormValuesEquipo>({ defaultValues: { equipoId: '' } });
 
-  const onSubmit = handleSubmit(async (valores) => {
-    try {
-      await enviar.mutateAsync({ tipoObjetivo, objetivoId, receptorId: valores.receptorId });
-      reset();
-    } catch {
-      // El error ya queda reflejado en enviar.error, mostrado más abajo.
+  // Una invitación por jugador elegido, en orden; los que fallan quedan elegidos para reintentar y
+  // se muestra el motivo del primer error.
+  async function onSubmit() {
+    setErrorEnvio(null);
+    const pendientes: JugadorResumen[] = [];
+    let primerError: unknown = null;
+    for (const jugador of seleccionados) {
+      try {
+        await enviar.mutateAsync({ tipoObjetivo, objetivoId, receptorId: jugador.usuarioId });
+      } catch (error) {
+        pendientes.push(jugador);
+        primerError = primerError ?? error;
+      }
     }
-  });
+    setSeleccionados(pendientes);
+    setErrorEnvio(primerError);
+  }
 
   const onSubmitEquipo = handleSubmitEquipo(async (valores) => {
     try {
@@ -131,6 +133,7 @@ export function SentInvitationsPanel({
   }
 
   const items = enviadas.data?.items ?? [];
+  const yaInvitados = items.filter((i) => i.estado === 'PENDIENTE' || i.estado === 'ACEPTADA').map((i) => i.receptorId);
 
   return (
     <View style={styles.container}>
@@ -166,30 +169,16 @@ export function SentInvitationsPanel({
         {tituloForm}
       </Text>
 
-      <Controller
-        control={control}
-        name="receptorId"
-        rules={{ required: true, pattern: UUID_REGEX }}
-        render={({ field }) => (
-          <AppTextField
-            testID={testIds.receptorId}
-            label="ID del jugador a invitar"
-            value={field.value}
-            onChangeText={field.onChange}
-            autoCapitalize="none"
-            error={!!errors.receptorId}
-            helperText={
-              errors.receptorId
-                ? 'Ingresá un ID de jugador válido.'
-                : 'El identificador único del jugador (no hay búsqueda por nombre todavía).'
-            }
-          />
-        )}
+      <BuscadorJugadores
+        testID={testIds.receptorId}
+        seleccionados={seleccionados}
+        onCambiar={setSeleccionados}
+        excluidos={yaInvitados}
       />
 
-      {enviar.isError ? (
+      {errorEnvio ? (
         <Text variant="bodyMedium" style={styles.mensajeError}>
-          {mensajeError(enviar.error)}
+          {mensajeError(errorEnvio)}
         </Text>
       ) : null}
 
@@ -198,9 +187,9 @@ export function SentInvitationsPanel({
         testID={testIds.enviar}
         onPress={onSubmit}
         loading={enviar.isPending}
-        disabled={enviar.isPending}
+        disabled={enviar.isPending || seleccionados.length === 0}
       >
-        Enviar invitación
+        {seleccionados.length > 1 ? `Enviar ${seleccionados.length} invitaciones` : 'Enviar invitación'}
       </AppButton>
 
       {permiteEquipo ? (
@@ -221,7 +210,11 @@ export function SentInvitationsPanel({
                 onChangeText={field.onChange}
                 autoCapitalize="none"
                 error={!!erroresEquipo.equipoId}
-                helperText={erroresEquipo.equipoId ? 'Ingresá un ID de equipo válido.' : 'Se invita a todos los miembros elegibles del equipo.'}
+                helperText={
+                  erroresEquipo.equipoId
+                    ? 'Ingresá un ID de equipo válido.'
+                    : 'Se invita a todos los miembros elegibles del equipo.'
+                }
               />
             )}
           />

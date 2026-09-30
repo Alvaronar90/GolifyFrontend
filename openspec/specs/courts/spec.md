@@ -5,16 +5,22 @@
 Búsqueda y detalle de canchas para jugadores, y panel de gestión (registro, edición,
 activar/desactivar, listado propio) para dueños de cancha — la entrada al flujo de reserva y la
 primera capability real para el rol `DUENO_CANCHA`.
-
 ## Requirements
-
 ### Requirement: Búsqueda de canchas por municipio
 **Repos afectados:** Frontend
 
 El sistema SHALL mostrar, para cualquier usuario autenticado, una pantalla de búsqueda de canchas
 con el selector `UbicacionSelect` (departamento→municipio, catálogo real de `locations`, nunca
 texto libre) que consulta `GET /courts?municipioId=...` y muestra únicamente canchas `ACTIVA` en
-una lista paginada por cursor, con una acción explícita "cargar más" en vez de scroll infinito.
+una lista paginada por cursor, con una acción explícita "cargar más" en vez de scroll infinito. El
+selector SHALL arrancar con el departamento/municipio del perfil del usuario (`GET /players/me`),
+de modo que la búsqueda se ejecuta sin que el usuario elija nada si su perfil tiene municipio;
+mientras el perfil se resuelve se muestra estado de carga.
+
+#### Scenario: Ubicación del perfil preseleccionada
+- **GIVEN** un usuario cuyo perfil tiene departamento Nariño y municipio Pasto
+- **WHEN** abre la búsqueda de canchas
+- **THEN** el selector muestra Nariño / Pasto y el sistema consulta `GET /courts?municipioId=<id de Pasto>` sin interacción del usuario
 
 #### Scenario: Búsqueda con resultados
 - **GIVEN** un usuario autenticado en la pantalla de búsqueda
@@ -32,8 +38,8 @@ una lista paginada por cursor, con una acción explícita "cargar más" en vez d
 - **THEN** se muestra un estado vacío explícito con el nombre del municipio, no una lista en blanco indistinguible de un error
 
 #### Scenario: Sin municipio seleccionado todavía
-- **WHEN** la pantalla de búsqueda se abre por primera vez y el usuario no eligió ningún departamento/municipio
-- **THEN** no se ejecuta ninguna búsqueda (`GET /courts` requiere `municipioId`), y se muestra el selector de ubicación vacío en vez de un estado de carga o de error
+- **WHEN** la pantalla se abre y el perfil del usuario no tiene municipio, y el usuario todavía no eligió ninguno
+- **THEN** no se ejecuta ninguna búsqueda (`GET /courts` requiere `municipioId`), y se muestra el selector de ubicación (con el departamento del perfil si lo tiene) junto a un estado vacío explicativo, en vez de un estado de error
 
 #### Scenario: Error de red al buscar
 - **WHEN** `GET /courts` falla por error de red
@@ -337,34 +343,57 @@ NUNCA decide por sí solo si una franja es finalmente reservable.
 ### Requirement: Búsqueda administrativa de canchas por nombre
 **Repos afectados:** Frontend + Backend
 **Frontend debe:** consumir `GET /courts?estado=ACTIVA`, `GET /courts?estado=INACTIVA`, y
-`GET /courts?estado=&nombre=` (rol `ADMIN`) según el contrato ya archivado en el backend
-(change-id `admin-canchas-por-estado`).
+`GET /courts?estado=&nombre=&departamentoId=&municipioId=` (rol `ADMIN`) según los contratos ya
+archivados en el backend (change-ids `admin-canchas-por-estado` y `admin-canchas-filtro-ubicacion`).
 
 Para un usuario con rol `ADMIN`, la tab "Canchas" SHALL mostrar esta pantalla administrativa en vez
 de la búsqueda de jugador o el panel de dueño (mismo criterio de bifurcación por rol de "Panel de
-canchas propias del dueño") — NOT accesible desde la tab "Perfil". La pantalla SHALL mostrar dos
-secciones independientes, cada una paginada por cursor con "Cargar más": "Canchas activas"
-(`GET /courts?estado=ACTIVA`) y "Canchas inactivas" (`GET /courts?estado=INACTIVA`), cada una con un
-campo de nombre opcional que agrega `&nombre=` a esa misma consulta sin afectar la otra sección. Una
-card de la sección de activas SHALL ofrecer únicamente la acción "Desactivar"; una de inactivas,
-únicamente "Activar" — ambas vía `PATCH /courts/{id}/estado`, sin pasar por la solicitud de
-activación. Al activar o desactivar, la cancha SHALL desaparecer de su sección actual y (si está
-cargada) aparecer en la otra, sin recargar manualmente.
+canchas propias del dueño") — NOT accesible desde la tab "Perfil". La pantalla SHALL empezar con un
+filtro principal "Ubicación" (`UbicacionSelect` departamento → municipio, con opción "Todos" en cada
+nivel) preseleccionado con la ubicación del perfil del usuario, que agrega `departamentoId` y/o
+`municipioId` a las consultas de ambas secciones; ninguna sección MUST consultar antes de que el
+perfil se resuelva. Debajo, SHALL mostrar dos secciones independientes, cada una paginada por cursor
+con "Cargar más": "Canchas activas" (`GET /courts?estado=ACTIVA`) y "Canchas inactivas"
+(`GET /courts?estado=INACTIVA`), cada una con un campo de nombre opcional que agrega `&nombre=` a esa
+misma consulta sin afectar la otra sección, y con un control junto a su título para contraer o
+expandir su filtro de nombre y su lista sin afectar la otra sección. Una card de la sección de
+activas SHALL ofrecer únicamente la acción "Desactivar"; una de inactivas, únicamente "Activar" —
+ambas vía `PATCH /courts/{id}/estado`, sin pasar por la solicitud de activación. Al activar o
+desactivar, la cancha SHALL desaparecer de su sección actual y (si está cargada) aparecer en la otra,
+sin recargar manualmente.
 
 #### Scenario: Admin ve las dos secciones en la tab Canchas
 - **GIVEN** un usuario autenticado con rol `ADMIN`
 - **WHEN** abre la tab "Canchas"
-- **THEN** ve las secciones "Canchas activas" y "Canchas inactivas", no la búsqueda de jugador ni el panel de dueño
+- **THEN** ve el filtro "Ubicación" y las secciones "Canchas activas" y "Canchas inactivas", no la búsqueda de jugador ni el panel de dueño
+
+#### Scenario: Filtro principal preseleccionado con el perfil
+- **GIVEN** un `ADMIN` cuyo perfil tiene departamento Nariño y municipio Pasto
+- **WHEN** abre la tab "Canchas"
+- **THEN** el filtro muestra Nariño / Pasto y ambas secciones consultan con `departamentoId` y `municipioId` de esa ubicación, sin una consulta previa sin ubicación
+
+#### Scenario: Cambiar la ubicación actualiza ambas secciones
+- **WHEN** el `ADMIN` elige otro departamento (municipio "Todos")
+- **THEN** ambas secciones vuelven a consultar con el nuevo `departamentoId` y sin `municipioId`
+
+#### Scenario: Quitar el filtro de ubicación
+- **WHEN** el `ADMIN` elige "Todos" en departamento
+- **THEN** ambas secciones consultan sin `departamentoId` ni `municipioId`
+
+#### Scenario: Contraer una sección
+- **GIVEN** la sección "Canchas activas" expandida con resultados
+- **WHEN** el `ADMIN` toca el control de contraer junto a su título
+- **THEN** se ocultan su filtro de nombre y su lista, la sección "Canchas inactivas" no cambia, y al tocarlo de nuevo la lista vuelve a mostrarse con los mismos filtros
 
 #### Scenario: Sección de activas lista sin nombre
 - **GIVEN** canchas `ACTIVA` e `INACTIVA` existentes
 - **WHEN** el `ADMIN` abre la pantalla sin escribir ningún nombre
-- **THEN** la sección "Canchas activas" llama `GET /courts?estado=ACTIVA` y muestra solo canchas `ACTIVA`
+- **THEN** la sección "Canchas activas" llama `GET /courts?estado=ACTIVA` (con la ubicación vigente) y muestra solo canchas `ACTIVA`
 
 #### Scenario: Sección de inactivas lista sin nombre
 - **GIVEN** canchas `ACTIVA` e `INACTIVA` existentes
 - **WHEN** el `ADMIN` abre la pantalla sin escribir ningún nombre
-- **THEN** la sección "Canchas inactivas" llama `GET /courts?estado=INACTIVA` y muestra solo canchas `INACTIVA`
+- **THEN** la sección "Canchas inactivas" llama `GET /courts?estado=INACTIVA` (con la ubicación vigente) y muestra solo canchas `INACTIVA`
 
 #### Scenario: Filtro de nombre dentro de una sección
 - **GIVEN** la sección "Canchas activas" con varios resultados
@@ -387,5 +416,14 @@ cargada) aparecer en la otra, sin recargar manualmente.
 - **THEN** el sistema consulta la siguiente página de esa sección y la agrega al final de su lista, sin afectar la otra sección
 
 #### Scenario: Sección sin resultados
-- **GIVEN** una sección cuyo filtro de nombre no coincide con ninguna cancha
+- **GIVEN** una sección cuyos filtros no coinciden con ninguna cancha
 - **THEN** esa sección muestra un estado vacío explícito, la otra sección no se ve afectada
+
+#### Scenario: Error de red en una sección
+- **WHEN** la consulta de una sección falla por error de red
+- **THEN** esa sección muestra un mensaje de error con opción de reintentar, sin descartar la ubicación ni el nombre elegidos
+
+#### Scenario: Error al cargar el catálogo de ubicación
+- **WHEN** `UbicacionSelect` no puede cargar departamentos o municipios por error de red
+- **THEN** el propio selector muestra su error con opción de reintentar
+

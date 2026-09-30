@@ -5,7 +5,8 @@ import { Controller, useForm } from 'react-hook-form';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { HelperText, SegmentedButtons, Text } from 'react-native-paper';
 
-import { CIUDADES_DISPONIBLES } from '../shared/catalog';
+import { UbicacionSelect } from '../locations/components/UbicacionSelect';
+import { useUbicacionFormulario } from '../players/hooks/useUbicacionFormulario';
 import { CampoFecha } from '../shared/components/CampoFecha';
 import { ApiError } from '../shared/api/httpClient';
 import { AppButton } from '../shared/components/Button';
@@ -22,7 +23,6 @@ import type { TournamentsStackParamList } from './TournamentsStack';
 interface FormValues {
   nombre: string;
   descripcion: string;
-  ciudad: string;
   cupoMaximoEquipos: string;
   categoria: CategoriaTorneo;
 }
@@ -49,6 +49,8 @@ export function TournamentFormScreen() {
   const crear = useCreateTournament();
   const editar = useUpdateTournament(tournamentId ?? '');
   const torneoYaCargado = useRef(false);
+  const ubicacion = useUbicacionFormulario(torneoExistente.data?.torneo, !!tournamentId);
+  const [ubicacionFaltante, setUbicacionFaltante] = useState(false);
 
   const [fechaInicio, setFechaInicio] = useState(() => {
     const d = new Date();
@@ -65,7 +67,6 @@ export function TournamentFormScreen() {
     defaultValues: {
       nombre: '',
       descripcion: '',
-      ciudad: CIUDADES_DISPONIBLES[0].ciudad,
       cupoMaximoEquipos: '4',
       categoria: 'RECREATIVO',
     },
@@ -80,7 +81,6 @@ export function TournamentFormScreen() {
       reset({
         nombre: torneo.nombre,
         descripcion: torneo.descripcion ?? '',
-        ciudad: torneo.ciudad,
         cupoMaximoEquipos: String(torneo.cupoMaximoEquipos),
         categoria: torneo.categoria,
       });
@@ -115,16 +115,19 @@ export function TournamentFormScreen() {
       return;
     }
     setFormatoNoElegido(false);
+    if (!ubicacion.texto) {
+      setUbicacionFaltante(true);
+      return;
+    }
     // Sin re-chequeo de "fecha pasada" acá: el DateTimePicker de fechaInicio ya tiene
     // minimumDate={new Date()}, así que no hay forma de llegar hasta acá con una fecha pasada a
     // través de la UI — validar de nuevo sería validar un estado inalcanzable.
-    const opcion = CIUDADES_DISPONIBLES.find((c) => c.ciudad === valores.ciudad) ?? CIUDADES_DISPONIBLES[0];
     try {
       const torneo = await mutacion.mutateAsync({
         nombre: valores.nombre,
         descripcion: valores.descripcion || undefined,
-        ciudad: opcion.ciudad,
-        departamento: opcion.departamento,
+        ciudad: ubicacion.texto.ciudad,
+        departamento: ubicacion.texto.departamento,
         fechaInicio: fechaInicio.toISOString(),
         cupoMaximoEquipos: cupo,
         formato: formato as 'ELIMINACION_SIMPLE' | 'TODOS_CONTRA_TODOS',
@@ -176,15 +179,17 @@ export function TournamentFormScreen() {
         )}
       />
 
-      <Controller
-        control={control}
-        name="ciudad"
-        render={({ field }) => (
-          <View style={styles.campo}>
-            <SegmentedButtons value={field.value} onValueChange={field.onChange} buttons={CIUDADES_DISPONIBLES.map((opcion) => ({ value: opcion.ciudad, label: opcion.ciudad }))} />
-          </View>
-        )}
+      <Text variant="titleSmall">Ubicación</Text>
+      <UbicacionSelect
+        value={ubicacion.ubicacion}
+        onChange={(valor) => {
+          ubicacion.setUbicacion(valor);
+          setUbicacionFaltante(false);
+        }}
       />
+      <HelperText type="error" visible={ubicacionFaltante} testID="torneo-form-ubicacion-error">
+        Elegí el departamento y el municipio.
+      </HelperText>
 
       <Text variant="titleMedium">Fecha de inicio</Text>
       <CampoFecha
@@ -245,7 +250,9 @@ export function TournamentFormScreen() {
             onChangeText={field.onChange}
             keyboardType="number-pad"
             error={!!errors.cupoMaximoEquipos}
-            helperText={errors.cupoMaximoEquipos ? 'El cupo máximo debe ser un número entero de al menos 2.' : undefined}
+            helperText={
+              errors.cupoMaximoEquipos ? 'El cupo máximo debe ser un número entero de al menos 2.' : undefined
+            }
           />
         )}
       />

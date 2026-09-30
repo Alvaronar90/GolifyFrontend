@@ -2,14 +2,15 @@ import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { useNavigation } from '@react-navigation/native';
 import { useState } from 'react';
 import { FlatList, StyleSheet, View } from 'react-native';
-import { SegmentedButtons } from 'react-native-paper';
 
-import { CIUDADES_DISPONIBLES } from '../shared/catalog';
+import { UbicacionSelect } from '../locations/components/UbicacionSelect';
+import { useUbicacionFiltro } from '../players/hooks/useUbicacionFiltro';
 import { AppButton } from '../shared/components/Button';
 import { AppTextField } from '../shared/components/Input';
 import { EmptyState } from '../shared/components/EmptyState';
 import { ErrorState } from '../shared/components/ErrorState';
 import { LoadingState } from '../shared/components/LoadingState';
+import { AppSelect } from '../shared/components/Select';
 import { useSessionStore } from '../shared/session/sessionStore';
 import { spacing } from '../shared/theme/theme';
 import { useMySubscription } from '../subscriptions/hooks/useMySubscription';
@@ -30,18 +31,23 @@ const CATEGORIAS: { value: CategoriaTorneo | 'TODAS'; label: string }[] = [
 ];
 
 /** "Crear torneo" se muestra con Premium activo o con rol `DUENO_CANCHA` (contrato de
- * `torneos-listado-creacion`) — el 403 del backend sigue siendo la verificación real. Filtros
- * nuevos: `categoria` y `nombre` (búsqueda libre). */
+ * `torneos-listado-creacion`) — el 403 del backend sigue siendo la verificación real. Filtros:
+ * `categoria`, `nombre` (búsqueda libre) y ubicación (`UbicacionSelect`, preseleccionada con la del
+ * perfil). `GET /tournaments` solo filtra por `ciudad` (texto exacto): elegir solo el departamento
+ * no restringe resultados. */
 export function TournamentsSearchScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<TournamentsStackParamList>>();
   const rol = useSessionStore((state) => state.sesion?.rol);
-  const [ciudad, setCiudad] = useState<string | undefined>(undefined);
+  const ubicacion = useUbicacionFiltro();
   const [categoria, setCategoria] = useState<CategoriaTorneo | undefined>(undefined);
   const [nombre, setNombre] = useState('');
 
   const suscripcion = useMySubscription();
   const puedeCrear = rol === 'DUENO_CANCHA' || suscripcion.data?.tienePremium;
-  const busqueda = useTournamentsSearch({ ciudad, categoria, nombre: nombre.trim() || undefined });
+  const busqueda = useTournamentsSearch(
+    { ciudad: ubicacion.municipioNombre, categoria, nombre: nombre.trim() || undefined },
+    { enabled: ubicacion.listo },
+  );
   const torneos = busqueda.data?.pages.flatMap((pagina) => pagina.items) ?? [];
 
   return (
@@ -62,21 +68,18 @@ export function TournamentsSearchScreen() {
 
       <AppTextField testID="torneos-buscar-nombre" label="Buscar por nombre" value={nombre} onChangeText={setNombre} />
 
-      <SegmentedButtons
-        value={ciudad ?? 'TODAS'}
-        onValueChange={(valor) => setCiudad(valor === 'TODAS' ? undefined : valor)}
-        buttons={[{ value: 'TODAS', label: 'Todas' }, ...CIUDADES_DISPONIBLES.map((opcion) => ({ value: opcion.ciudad, label: opcion.ciudad }))]}
-        style={styles.filtro}
-      />
+      <UbicacionSelect value={ubicacion.ubicacion} onChange={ubicacion.setUbicacion} permitirTodos />
 
-      <SegmentedButtons
+      <AppSelect
+        testID="torneos-filtro-categoria"
+        label="Categoría"
         value={categoria ?? 'TODAS'}
-        onValueChange={(valor) => setCategoria(valor === 'TODAS' ? undefined : (valor as CategoriaTorneo))}
-        buttons={CATEGORIAS}
+        onValueChange={(valor) => setCategoria(valor === 'TODAS' ? undefined : valor)}
+        options={CATEGORIAS}
         style={styles.filtro}
       />
 
-      {busqueda.isLoading ? (
+      {!ubicacion.listo || busqueda.isLoading ? (
         <LoadingState testID="torneos-cargando" />
       ) : busqueda.isError ? (
         <ErrorState onRetry={() => busqueda.refetch()} />

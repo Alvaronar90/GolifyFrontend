@@ -45,9 +45,10 @@ describe('NotificationsInboxScreen', () => {
   it('filtro por no leídas consulta con leida=false', async () => {
     obtenerNotificacionesMock.mockResolvedValue({ items: [], siguienteCursor: null });
 
-    const { getByText } = await renderWithProviders(<NotificationsInboxScreen />);
+    const { getByTestId, getByText } = await renderWithProviders(<NotificationsInboxScreen />);
     await waitFor(() => expect(obtenerNotificacionesMock).toHaveBeenCalledWith({ leida: undefined, cursor: undefined }));
 
+    await fireEvent.press(getByTestId('notificaciones-filtro'));
     await fireEvent.press(getByText('No leídas'));
 
     await waitFor(() => {

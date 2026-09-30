@@ -1,5 +1,6 @@
 import { fireEvent, waitFor } from '@testing-library/react-native';
 
+import { useSessionStore } from '../shared/session/sessionStore';
 import { renderWithProviders } from '../shared/testUtils/renderWithProviders';
 import { ApiError } from '../shared/api/httpClient';
 import * as bookingsApi from './api/bookingsApi';
@@ -18,6 +19,7 @@ jest.mock('@react-navigation/native', () => ({
 
 const obtenerReservaMock = bookingsApi.obtenerReserva as jest.Mock;
 const cancelarReservaMock = bookingsApi.cancelarReserva as jest.Mock;
+const formalizarReservaMock = bookingsApi.formalizarReserva as jest.Mock;
 const declararPagoMock = paymentProofsApi.declararPago as jest.Mock;
 const obtenerMediosPagoMock = paymentMethodsApi.obtenerMediosPago as jest.Mock;
 
@@ -54,6 +56,37 @@ describe('BookingDetailScreen', () => {
     await waitFor(() => {
       expect(getByTestId('reserva-estado')).toBeTruthy();
     });
+  });
+
+  it('el titular de una reserva informal puede hacer el pago formal', async () => {
+    useSessionStore.setState({
+      sesion: { accessToken: 'a', refreshToken: 'r', usuarioId: 'u1', rol: 'JUGADOR_PREMIUM', email: 'ana@test.com', estado: 'ACTIVA' },
+      hidratada: true,
+    });
+    obtenerReservaMock.mockResolvedValue(reservaDeSobra());
+    formalizarReservaMock.mockResolvedValue(reservaDeSobra({ modalidad: 'PROTEGIDA' }));
+
+    const { getByTestId } = await renderWithProviders(<BookingDetailScreen />);
+    await waitFor(() => expect(getByTestId('reserva-formalizar')).toBeTruthy());
+
+    await fireEvent.press(getByTestId('reserva-formalizar'));
+
+    await waitFor(() => expect(formalizarReservaMock).toHaveBeenCalledWith('r1'));
+    useSessionStore.setState({ sesion: null, hidratada: true });
+  });
+
+  it('una reserva protegida o ajena no ofrece el pago formal', async () => {
+    useSessionStore.setState({
+      sesion: { accessToken: 'a', refreshToken: 'r', usuarioId: 'otro', rol: 'JUGADOR_PREMIUM', email: 'b@test.com', estado: 'ACTIVA' },
+      hidratada: true,
+    });
+    obtenerReservaMock.mockResolvedValue(reservaDeSobra());
+
+    const { getByTestId, queryByTestId } = await renderWithProviders(<BookingDetailScreen />);
+    await waitFor(() => expect(getByTestId('reserva-estado')).toBeTruthy());
+
+    expect(queryByTestId('reserva-formalizar')).toBeNull();
+    useSessionStore.setState({ sesion: null, hidratada: true });
   });
 
   it('reserva no disponible (404) muestra el estado correspondiente', async () => {

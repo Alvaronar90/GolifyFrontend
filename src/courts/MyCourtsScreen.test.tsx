@@ -65,6 +65,19 @@ describe('MyCourtsScreen', () => {
     });
   });
 
+  it('las acciones de la card son íconos con su nombre como etiqueta accesible', async () => {
+    obtenerMisCanchasMock.mockResolvedValue({ items: [CANCHA_ACTIVA] });
+
+    const { getByLabelText, queryByText } = await renderWithProviders(<MyCourtsScreen />);
+
+    await waitFor(() => expect(getByLabelText('Editar')).toBeTruthy());
+    for (const etiqueta of ['Disponibilidad', 'Medios de pago', 'Comprobantes', 'Desactivar']) {
+      expect(getByLabelText(etiqueta)).toBeTruthy();
+    }
+    // El nombre no se muestra como texto fijo: solo aparece en el tooltip al pasar/mantener presionado.
+    expect(queryByText('Medios de pago')).toBeNull();
+  });
+
   it('dueño sin canchas ve un estado vacío con acción para registrar', async () => {
     obtenerMisCanchasMock.mockResolvedValue({ items: [] });
 
@@ -131,9 +144,9 @@ describe('MyCourtsScreen', () => {
     obtenerMiSolicitudActivacionMock.mockResolvedValue({ id: 's1', canchaId: 'c2', estado: 'RECHAZADO', creadoEn: '2026-01-01T00:00:00Z' });
     enviarSolicitudActivacionMock.mockResolvedValue({ id: 's2', canchaId: 'c2', estado: 'PENDIENTE', creadoEn: '2026-01-02T00:00:00Z' });
 
-    const { getByTestId, getByText } = await renderWithProviders(<MyCourtsScreen />);
+    const { getByTestId, getByLabelText } = await renderWithProviders(<MyCourtsScreen />);
     await waitFor(() => expect(getByTestId('cancha-mia-solicitar-activacion-c2')).toBeTruthy());
-    expect(getByText('Reenviar solicitud')).toBeTruthy();
+    expect(getByLabelText('Reenviar solicitud')).toBeTruthy();
 
     await fireEvent.press(getByTestId('cancha-mia-solicitar-activacion-c2'));
 

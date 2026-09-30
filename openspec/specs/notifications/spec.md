@@ -5,9 +5,7 @@
 Bandeja in-app de notificaciones generadas a partir de eventos de otras capabilities (invitaciones,
 cancelaciones, cambios de suscripción, comprobantes), con marcado de lectura y registro de
 dispositivo para push — el push real queda diferido hasta que exista un proveedor conectado.
-
 ## Requirements
-
 ### Requirement: Bandeja de notificaciones
 **Repos afectados:** Frontend
 
@@ -105,3 +103,17 @@ bloquear el cierre de sesión si la baja falla.
 - **GIVEN** una sesión con un token de dispositivo ya registrado
 - **WHEN** el usuario cierra sesión
 - **THEN** el sistema llama `DELETE /notifications/devices/{token}` y la sesión se cierra igual si la baja falla
+
+### Requirement: Notificación de encuentro disponible con acceso al detalle
+**Repos afectados:** Frontend
+
+La bandeja de notificaciones SHALL mostrar cada notificación con un ícono según su tipo y, cuando
+tiene objetivo navegable, un botón para ir a él. Una notificación `ENCUENTRO_DISPONIBLE` SHALL
+mostrarse con un ícono de encuentro y llevar (al tocarla o con su botón) al detalle del encuentro de
+su `referenciaId`, donde el jugador puede unirse si quedan cupos; también la marca como leída.
+
+#### Scenario: Ir al encuentro desde la notificación
+- **GIVEN** una notificación `ENCUENTRO_DISPONIBLE` con `referenciaId` e1
+- **WHEN** el usuario toca su botón de ir
+- **THEN** navega al detalle del encuentro e1 en la tab "Encuentros" y la notificación queda leída
+

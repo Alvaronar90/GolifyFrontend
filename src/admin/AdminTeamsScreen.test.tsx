@@ -52,9 +52,10 @@ describe('AdminTeamsScreen', () => {
   it('filtrar por estado de cuenta del capitán llama a la búsqueda con ese filtro', async () => {
     buscarEquiposAdminMock.mockResolvedValue({ items: [EQUIPO_1], nextCursor: null });
 
-    const { getByText } = await renderWithProviders(<AdminTeamsScreen />);
+    const { getByTestId, getByText } = await renderWithProviders(<AdminTeamsScreen />);
     await waitFor(() => expect(buscarEquiposAdminMock).toHaveBeenCalled());
 
+    await fireEvent.press(getByTestId('admin-equipos-filtro-capitan'));
     await fireEvent.press(getByText('Capitán desactivado'));
 
     await waitFor(() => {

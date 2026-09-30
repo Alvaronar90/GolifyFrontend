@@ -17,9 +17,11 @@ export function useAcceptInvitation() {
     mutationFn: ({ id, equipoId }: AceptarArgs) => aceptarInvitacion(id, equipoId ? { equipoId } : undefined),
     onSuccess: (invitacion) => {
       queryClient.invalidateQueries({ queryKey: ['invitations', 'inbox'] });
+      queryClient.invalidateQueries({ queryKey: ['invitations', 'received'] });
       switch (invitacion.tipoObjetivo) {
         case 'ENCUENTRO':
           queryClient.invalidateQueries({ queryKey: ['matches', invitacion.objetivoId] });
+          queryClient.invalidateQueries({ queryKey: ['matches', 'mine'] });
           break;
         case 'EQUIPO':
           queryClient.invalidateQueries({ queryKey: ['teams', invitacion.objetivoId] });

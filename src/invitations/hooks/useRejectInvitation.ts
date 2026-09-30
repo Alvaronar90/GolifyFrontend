@@ -9,6 +9,7 @@ export function useRejectInvitation() {
     mutationFn: (id: string) => rechazarInvitacion(id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['invitations', 'inbox'] });
+      queryClient.invalidateQueries({ queryKey: ['invitations', 'received'] });
     },
   });
 }
